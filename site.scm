@@ -42,7 +42,7 @@
           (else "Programming"))))
 
 (define (cover post)
-  (string-append "/assets/covers/" (uid post) ".svg"))
+  (label (hero post) (string-append "/assets/covers/" (uid post) ".svg")))
 
 ;; Only the two supported, public Prismic video embeds become actual elements.
 ;; Other markup stays escaped text inside the CommonMark reader.

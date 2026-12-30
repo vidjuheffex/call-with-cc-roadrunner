@@ -53,10 +53,12 @@ def cover(uid):
 
 
 def generate(posts):
-    """Write the current edition and retire prints for unpublished posts."""
+    """Generate only missing heroes and retire unused illustrations."""
     OUTPUT.mkdir(exist_ok=True)
     current = set()
     for post in posts:
+        if post["hero"]:
+            continue
         uid = post["uid"]
         path = OUTPUT / f"{uid}.svg"
         path.write_text(cover(uid))

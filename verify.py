@@ -49,7 +49,9 @@ def verify(prefix):
     for post in posts:
         slug, blocks = post["uid"], post["blocks"]
         cover = ROOT / "assets" / "covers" / f"{slug}.svg"
-        assert cover.is_file(), cover
+        assert cover.is_file() == (not post["hero"]), cover
+        expected = post["hero"] or f"/assets/covers/{slug}.svg"
+        assert prefix + expected.lstrip("/") in pages["index.html"].links, slug
         link = f"post/{slug}/"
         assert prefix + link in pages["index.html"].links
         page = pages[link + "index.html"]

@@ -18,7 +18,7 @@ To work offline after the first sync, run
 - `site.scm` holds the page templates, article topics and links.
   Published UIDs are preserved, including punctuation.
 - `editorial.sld` defines typography, responsive grids, spacing and code styles.
-- `covers.py` draws one stable SVG per post UID during sync. Regenerate offline with
+- `covers.py` draws a stable SVG only for posts without a hero image. Regenerate offline with
   `uv run --locked python covers.py` after changing the artwork.
 - `assets/fonts/` contains Newsreader and DM Sans with their OFL licenses.
 

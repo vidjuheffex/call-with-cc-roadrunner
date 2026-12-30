@@ -1,0 +1,9 @@
+.venv/
+.cache/
+__pycache__/
+.scheme-build/
+.rr-cache/
+.DS_Store
+dist/
+assets/prismic/
+assets/covers/

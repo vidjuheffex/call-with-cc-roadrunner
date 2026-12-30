@@ -45,7 +45,10 @@ def verify(prefix):
         for file in ROOT.rglob("*.html")
     }
     assert len(pages) == 2 + len(posts)
-    assert pages["filmography/index.html"].tags.count("h2") == len(films)
+    credits = pages["filmography/index.html"]
+    stills = {prefix + str(path.relative_to(ROOT)) for path in (ROOT / "assets/wb").glob("*.jpg")}
+    assert len(stills) == 17 and stills <= credits.links
+    assert credits.tags.count("h3") == len(films) + len(stills)
     for post in posts:
         slug, blocks = post["uid"], post["blocks"]
         cover = ROOT / "assets" / "covers" / f"{slug}.svg"
@@ -66,7 +69,7 @@ def verify(prefix):
             ), asset
     assert not list(ROOT.rglob("*.py")) and not list(ROOT.rglob("*.json"))
     print(
-        f"Verified {len(pages)} pages, {len(posts)} articles and {len(films)} productions."
+        f"Verified {len(pages)} pages, {len(posts)} articles and {len(films) + len(stills)} productions."
     )
 
 

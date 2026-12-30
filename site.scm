@@ -8,6 +8,27 @@
         (else (error "Missing catalog field" key))))
 (define posts (vector->list (field catalog 'posts)))
 (define films (vector->list (field catalog 'films)))
+
+;; Studio pipeline work spans productions. Keep the role at the studio level.
+(define wb-productions
+  '(("Regular Show: The Lost Tapes" . "/assets/wb/regular-show-the-lost-tapes.jpg")
+    ("Adventure Time: Fionna and Cake" . "/assets/wb/adventure-time-fionna-and-cake.jpg")
+    ("My Adventures with Superman" . "/assets/wb/my-adventures-with-superman.jpg")
+    ("Batman: Caped Crusader" . "/assets/wb/batman-caped-crusader.jpg")
+    ("Batwheels" . "/assets/wb/batwheels.jpg")
+    ("Batman: Knightfall" . "/assets/wb/batman-knightfall.jpg")
+    ("Creature Commandos" . "/assets/wb/creature-commandos.jpg")
+    ("Harley Quinn" . "/assets/wb/harley-quinn.jpg")
+    ("Kite Man: Hell Yeah!" . "/assets/wb/kite-man-hell-yeah.jpg")
+    ("Teen Titans Go!" . "/assets/wb/teen-titans-go.jpg")
+    ("Tiny Toons Looniversity" . "/assets/wb/tiny-toons-looniversity.jpg")
+    ("Velma" . "/assets/wb/velma.jpg")
+    ("The Day the Earth Blew Up: A Looney Tunes Movie" . "/assets/wb/the-day-the-earth-blew-up-a-looney-tunes-movie.jpg")
+    ("The Lord of the Rings: The War of the Rohirrim" . "/assets/wb/the-lord-of-the-rings-the-war-of-the-rohirrim.jpg")
+    ("Merry Little Batman" . "/assets/wb/merry-little-batman.jpg")
+    ("Bat-Fam" . "/assets/wb/bat-fam.jpg")
+    ("The Amazing World of Gumball" . "/assets/wb/the-amazing-world-of-gumball.jpg")))
+
 (define (uid post) (field post 'uid))
 (define (title post) (field post 'title))
 (define (date post) (field post 'date))
@@ -136,18 +157,30 @@
         (text-response "Not found" 404))))
   (static-paths (map link posts))
 
+  (define (studio-credit credit)
+    `(li
+       (img (@ (src ,(cdr credit)) (alt "") (width "1280") (height "720") (loading "lazy")))
+       (h3 ,(car credit))))
+
   (define (production film)
     (let ((name (field film 'title)) (img (field film 'image)))
       `(section
          ,@(if (blank? img) '()
              `((img (@ (src ,img) (alt ,(label (field film 'alt) name))
                        (loading "lazy") (width "960") (height "540")))))
-         (h2 ,name)
+         (h3 ,name)
          (ul ,@(map (lambda (role) `(li ,role)) (vector->list (field film 'roles)))))))
 
   (define-page (filmography)
     (layout "Filmography" 'films #f
       `(main (@ (class "wrap films"))
          (h1 "Filmography")
-         (div (@ (class "cards")) ,@(map production films))))))
+         (section (@ (class "studio") (aria-labelledby "wb"))
+           (div
+             (h2 (@ (id "wb")) "Warner Bros. Animation")
+             (p "Senior Pipeline Engineer"))
+           (ul (@ (class "cards")) ,@(map studio-credit wb-productions)))
+         (section
+           (h2 (@ (class "credits-heading")) "Visual effects")
+           (div (@ (class "cards")) ,@(map production films)))))))
 (serve site)

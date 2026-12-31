@@ -2,55 +2,102 @@
 ;; the archive layout or Markdown conventions.
 (define-library (journal)
   (export read-post prepare-assets!)
-  (import (scheme base) (scheme file) (only (srfi 1) delete-duplicates) (prismic) (covers)
+  (import (scheme base) (scheme file) (only (srfi 1) delete-duplicates fold filter-map) (prismic) (covers)
           (only (ocotillo fetch) response-bytevector response-headers headers-ref)
-          (ocotillo python) (only pathlib Path) (only os listdir)
-          (only builtins dict str)
-          (only urllib.parse urlsplit parse_qsl urlencode)
-          (only hashlib sha256) (only re split fullmatch))
+          (only (srfi 13) string-suffix-ci?)
+          (only (srfi 152) string-join string-split string-prefix? string-contains)
+          (only (srfi 170) create-directory)
+          (only (srfi 275 uri) string->uri uri-scheme uri-host uri-user uri-port uri-path uri-query)
+          (only (srfi 275 path) path->string)
+          (only (srfi 275 utils) decode-string)
+          (srfi 115)
+          (asset-cache))
   (begin
     (define (optional-string object key)
       (let ((pair (and (pair? object) (assq key object))))
         (if (and pair (string? (cdr pair))) (cdr pair) "")))
 
     (define (text blocks separator)
-      (.join separator (list->python-list
-        (map (lambda (block) (field block 'text)) (vector->list blocks)))))
+      (string-join (map (lambda (block) (field block 'text)) (vector->list blocks))
+                   separator))
 
-    ;; Keep the query parameters from Prismic, including existing transforms.
+    ;; Form queries encode a space as + and a literal plus as %2B.
+    (define (decode-form s)
+      (decode-string (string-join (string-split s "+") " ")))
+    (define (encode-form s)
+      (string-join (string-split (url-encode s) "%20") "+"))
+
+    (define (image-query query gif?)
+      (define (parameter part)
+        (let ((pair (string-split part "=" 'infix 1)))
+          (and (pair? pair) (pair? (cdr pair)) (not (string=? (cadr pair) ""))
+               (cons (decode-form (car pair)) (decode-form (cadr pair))))))
+      ;; Last value wins without moving the key. Order affects cached filenames.
+      (define (put pair params)
+        (let ((old (assoc (car pair) params)))
+          (if old (begin (set-cdr! old (cdr pair)) params)
+              (append params (list pair)))))
+      (define transforms
+        (if gif? '(("fm" . "gif"))
+            '(("w" . "1440") ("fit" . "max") ("fm" . "webp") ("q" . "85"))))
+      (define params (filter-map parameter (string-split (or query "") "&")))
+      (string-join (map (lambda (pair)
+                          (string-append (encode-form (car pair)) "=" (encode-form (cdr pair))))
+                        (fold put '() (append params transforms)))
+                   "&"))
+
     (define images '())
     (define (image url)
       (if (string=? url "") ""
-          (let* ((parsed (urlsplit url))
-                 (gif? (.endswith (.lower parsed.path) ".gif"))
-                 (params (dict (parse_qsl parsed.query))))
-            (unless (and (string=? parsed.scheme "https")
-                         (string=? parsed.netloc "images.prismic.io"))
+          (let ((uri (string->uri url)))
+            (unless (and uri (equal? (uri-scheme uri) "https")
+                         (equal? (uri-host uri) "images.prismic.io")
+                         (not (uri-user uri)) (not (uri-port uri)))
               (error "Unexpected image host" url))
-            (.update params (if gif? (make-dict "fm" "gif")
-                              (make-dict "w" 1440 "fit" "max" "fm" "webp" "q" 85)))
-            (let* ((remote (string-append "https://images.prismic.io" parsed.path "?" (urlencode params)))
-                   (digest (.hexdigest (sha256 (string->utf8 remote))))
+            (let* ((path (path->string (uri-path uri)))
+                   (gif? (string-suffix-ci? ".gif" path))
+                   (remote (string-append "https://images.prismic.io" path "?"
+                                          (image-query (uri-query uri) gif?)))
+                   (digest (digest-text remote))
                    (name (string-append (substring digest 0 20) (if gif? ".gif" ".webp"))))
               (unless (assoc name images) (set! images (cons (cons name remote) images)))
               (string-append "/assets/prismic/" name)))))
 
-    ;; Captured image URLs alternate with literal Markdown fragments.
+    (define inline-image
+      (regexp '(: "![" (submatch (* (~ "]"))) "]("
+                  (submatch "https://images.prismic.io/" (+ (~ ")"))) ")")))
     (define (local-markdown source)
-      (let loop ((parts (python-list->list
-                          (split "!\\[([^\\]]*)\\]\\((https://images\\.prismic\\.io/[^)]+)\\)" source))))
-        (if (null? (cdr parts)) (car parts)
-            (string-append (car parts) "![" (cadr parts) "]("
-              (image (car (cddr parts))) ")" (loop (cdr (cddr parts)))))))
+      (if (string-contains source "](https://images.prismic.io/")
+          (regexp-replace-all inline-image source
+            (lambda (m)
+              (string-append "![" (regexp-match-submatch m 1) "]("
+                             (image (regexp-match-submatch m 2)) ")")))
+          source))
 
+    (define video
+      (regexp '(: "<video src=\"" (submatch "https://prismic-io.s3.amazonaws.com/call-with-cc/"
+                                             (+ (or alphanum ("-_."))) ".mp4")
+                  (* space) "\" controls loop muted></video>")))
+    ;; Keep empty leading and trailing blocks when a video opens or ends a post.
+    (define (article-parts source)
+      (if (not (string-contains source "<video")) (list source)
+          (regexp-fold video
+            (lambda (start match text parts)
+              (cons (regexp-match-submatch match 1)
+                    (cons (substring text start (regexp-match-submatch-start match 0)) parts)))
+            '() source
+            (lambda (start match text parts)
+              (reverse (cons (substring text start (string-length text)) parts))))))
+
+    (define slug (regexp '(: (or alphanum ("-_")) (* (or alphanum ("-_."))))))
     (define (read-post row)
+      (define uid (field row 'uid))
+      (unless (regexp-matches? slug uid) (error "Invalid post UID" uid))
       (let* ((data (field row 'data))
-             (uid (field row 'uid))
              (hero (field data 'hero_image))
              (url (optional-string hero 'url))
              (local (image url))
              (markdown (local-markdown (text (field data 'content) "\n\n"))))
-        (when (none? (fullmatch "[\\w-][\\w.-]*" uid)) (error "Invalid post UID" uid))
         (list (cons 'uid uid) (cons 'title (text (field data 'title) " "))
               (cons 'tags (delete-duplicates (vector->list (field row 'tags))))
               (cons 'headline (field data 'title))
@@ -59,31 +106,29 @@
               (cons 'dimensions (if (and (pair? hero) (assq 'dimensions hero))
                                     (field hero 'dimensions)
                                     '((width . 960) (height . 640))))
-              (cons 'animated? (.endswith (str local) ".gif"))
+              (cons 'animated? (string-suffix-ci? ".gif" local))
               (cons 'hero local) (cons 'alt (optional-string hero 'alt))
               (cons 'published (field row 'first_publication_date))
               (cons 'modified (field row 'last_publication_date))
-              (cons 'blocks (python-list->list
-                (split "<video src=\"(https://prismic-io\\.s3\\.amazonaws\\.com/call-with-cc/[\\w.-]+\\.mp4)\\s*\" controls loop muted></video>"
-                       (str markdown)))))))
+              (cons 'blocks (article-parts markdown)))))
 
     (define (download entry)
       (let ((file (string-append "assets/prismic/" (car entry))))
         (unless (file-exists? file)
           (let ((response (get-response (cdr entry))))
-            (unless (.startswith (or (headers-ref (response-headers response) "content-type") "") "image/")
+            (unless (string-prefix? "image/" (or (headers-ref (response-headers response) "content-type") ""))
               (error "Invalid image" (cdr entry)))
             (save-bytes file (response-bytevector response))))))
 
-    (define (prune directory pattern keep?)
-      (for-each (lambda (name)
-                  (unless (or (none? (fullmatch pattern name)) (keep? name))
-                    (delete-file (string-append directory "/" name))))
-                (python-list->list (listdir directory))))
+    (define (same-print? file svg)
+      (and (file-exists? file)
+           (call-with-input-file file
+             (lambda (port)
+               (equal? svg (read-string (+ 1 (string-length svg)) port))))))
 
     (define (prepare-assets! posts)
       (when (null? posts) (error "Missing collection"))
-      (for-each (lambda (dir) (unless (file-exists? dir) (.mkdir (Path dir))))
+      (for-each (lambda (dir) (unless (file-exists? dir) (create-directory dir)))
                 '("assets/prismic" "assets/covers"))
       (let ((seen '()) (prints '()))
         (for-each
@@ -96,9 +141,11 @@
                        (file (string-append "assets/covers/" name))
                        (svg (cover-svg uid)))
                   (set! prints (cons name prints))
-                  (unless (and (file-exists? file) (string=? svg (.read_text (Path (str file)))))
+                  (unless (same-print? file svg)
                     (save-bytes file (string->utf8 svg)))))))
           posts)
         (for-each download images)
-        (prune "assets/prismic" "[a-f0-9]{20}\\.(gif|webp)" (lambda (name) (assoc name images)))
-        (prune "assets/covers" "[\\w.-]+\\.svg" (lambda (name) (member name prints)))))))
+        (prune "assets/prismic" (regexp '(: (= 20 (/ "09" "af")) "." (or "gif" "webp")))
+               (lambda (name) (assoc name images)))
+        (prune "assets/covers" (regexp '(: (+ (or alphanum ("-_."))) ".svg"))
+               (lambda (name) (member name prints)))))))

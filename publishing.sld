@@ -2,8 +2,8 @@
   (export absolute article-path summary atom-feed sitemap robots structured-data)
   (import (scheme base) (prismic) (headlines) (only (srfi 180) json-write)
           (only (sxml serializer) srl:sxml->xml-noindent)
-          (only (ocotillo python) dot-syntax) (only builtins str)
-          (only datetime datetime))
+          (only (srfi 19) string->date date->string)
+          (only (srfi 152) string-split string-join string-suffix?))
   (begin
     (define (absolute path) (string-append "https://www.call-with.cc" path))
     (define (article-path post) (string-append "/post/" (field post 'uid) "/"))
@@ -12,7 +12,13 @@
 
     ;; Prismic writes UTC offsets as +0000. Atom expects +00:00.
     (define (timestamp post key)
-      (.isoformat (.fromisoformat datetime (str (field post key)))))
+      (define format "~Y-~m-~dT~H:~M:~S~z")
+      (let* ((date (string->date (field post key) format))
+             (iso (date->string date format))
+             (n (string-length iso)))
+        (if (string-suffix? "Z" iso)
+            (string-append (substring iso 0 (- n 1)) "+00:00")
+            (string-append (substring iso 0 (- n 2)) ":" (substring iso (- n 2) n)))))
 
     (define (entry post)
       (define url (absolute (article-path post)))
@@ -67,4 +73,4 @@
         out)
       ;; Keep CMS text from terminating the HTML script element.
       `(script (@ (type "application/ld+json"))
-         ,(.replace (str (get-output-string out)) "<" "\\u003c")))))
+         ,(string-join (string-split (get-output-string out) "<") "\\u003c")))))

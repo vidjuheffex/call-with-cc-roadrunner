@@ -1,27 +1,66 @@
 (define-library (social)
   (export social-card render-cards share-head)
-  (import (scheme base) (srfi 180) (only (publishing) absolute)
+  (import (scheme base) (scheme file) (asset-cache) (srfi 180) (only (publishing) absolute)
+          (only (srfi 152) string-drop)
+          (only (srfi 170) create-directory)
+          (only (srfi 115) regexp regexp-extract)
           (only (sxml serializer) srl:sxml->html-noindent)
-          (only (ocotillo python) call/kw dot-syntax list->python-list)
+          (only (ocotillo python) call/kw list->python-list)
           (only subprocess run) (only sys executable) (only builtins str))
   (begin
-    (define (social-card heading topics stamp images)
-      (srl:sxml->html-noindent
-        `(main
-           (section
-             (header "call-with" (span ".") "cc")
-             (div (@ (class "copy")) (aside ,@(map (lambda (topic) `(b ,topic)) topics))
-                  (h1 ,@heading))
-             (footer "Julian Herrera" ,stamp))
-           (figure ,@(map (lambda (src) `(img (@ (src ,src)))) images)))))
+    (define-record-type <card>
+      (make-card markup images)
+      card?
+      (markup card-markup)
+      (images card-images))
 
-    ;; Batch the whole revision before Roadrunner mounts the static directory.
+    (define (social-card heading topics stamp images)
+      (define markup
+        (srl:sxml->html-noindent
+          `(main
+             (section
+               (header "call-with" (span ".") "cc")
+               (div (@ (class "copy")) (aside ,@(map (lambda (topic) `(b ,topic)) topics))
+                    (h1 ,@heading))
+               (footer "Julian Herrera" ,stamp))
+             (figure ,@(map (lambda (src) `(img (@ (src ,src)))) images)))))
+      (make-card markup images))
+
+    (define (asset-file url) (string-drop url 1))
+
+    ;; Keep image dependencies alongside the SXML instead of parsing HTML.
     (define (render-cards cards)
-      (define out (open-output-string))
-      (json-write cards out)
-      (let ((result (call/kw run (list->python-list (list executable "render_cards.py"))
-                      (input (str (get-output-string out)) text #t stdout -1 check #t))))
-        (json-read (open-input-string result.stdout))))
+      (define font-url (regexp '(: "/assets/fonts/" (+ (~ ")")))))
+      (define fonts
+        (call-with-input-file "social.css"
+          (lambda (port)
+            (let loop ((line (read-line port)) (urls '()))
+              (if (eof-object? line) (reverse urls)
+                  (loop (read-line port)
+                        (append (regexp-extract font-url line) urls)))))))
+      (define base
+        (digest-files (append '("render_cards.py" "social.css" "social.js")
+                              (map asset-file fonts))))
+      (define jobs '())
+      (define (plan entry)
+        (let* ((markup (card-markup (cdr entry)))
+               (images (card-images (cdr entry)))
+               (key (digest-text (string-append base markup (digest-files (map asset-file images)))))
+               (file (string-append "/assets/social/" (substring key 0 24) ".png")))
+          (unless (file-exists? (asset-file file))
+            (set! jobs (cons (vector file markup (list->vector images)) jobs)))
+          (cons (car entry) file)))
+      (define urls (map plan cards))
+      (define keep (map cdr urls))
+      (unless (file-exists? "assets/social") (create-directory "assets/social"))
+      (unless (null? jobs)
+        (let ((out (open-output-string)))
+          (json-write (vector (list->vector fonts) (list->vector (reverse jobs))) out)
+          (call/kw run (list->python-list (list executable "render_cards.py"))
+            (input (str (get-output-string out)) text #t check #t))))
+      (prune "assets/social" (regexp '(: (= 24 (/ "09" "af")) ".png"))
+             (lambda (name) (member (string-append "/assets/social/" name) keep)))
+      urls)
 
     (define (share-head path image title description post)
       (define (article key) (cdr (assq key post)))

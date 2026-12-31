@@ -1,12 +1,17 @@
 ;; One public revision per application initialization, shared by all routes.
 (define-library (prismic)
-  (export prismic field get-response save-bytes)
+  (export prismic field get-response save-bytes url-encode)
   (import (scheme base) (scheme process-context) (scheme file)
           (ocotillo fetch) (srfi 180)
-          (only (ocotillo python) dot-syntax attribute-ref)
-          (rename (only urllib.parse quote) (quote url-encode))
-          (only pathlib Path) (only builtins str) (only uuid uuid4))
+          (only (srfi 170) create-directory create-temp-file open-file binary-output
+                open/truncate rename-file)
+          (only (srfi 275 uri) char-set:uri-unreserved)
+          (only (srfi 275 utils) encode-string)
+          (only (srfi 14) char-set-complement))
   (begin
+    (define escaped (char-set-complement char-set:uri-unreserved))
+    (define (url-encode text) (encode-string text escaped))
+
     (define (field item key)
       (cond ((assq key item) => cdr)
             (else (error "Missing Prismic field" key))))
@@ -19,9 +24,11 @@
 
     ;; Readers should never see a partial file during a development reload.
     (define (save-bytes path data)
-      (let ((tmp (Path (str (string-append path "." (attribute-ref (uuid4) "hex") ".part")))))
-        (.write_bytes tmp data)
-        (.replace tmp (str path))))
+      (let ((tmp (create-temp-file (string-append path ".part-"))))
+        (guard (err (else (when (file-exists? tmp) (delete-file tmp)) (raise err)))
+          (call-with-port (open-file tmp binary-output open/truncate)
+            (lambda (port) (write-bytevector data port)))
+          (rename-file tmp path))))
 
     (define (master-ref api)
       (let loop ((refs (vector->list (field (response-json (get-response api)) 'refs))))
@@ -31,8 +38,8 @@
 
     (define (published api kind)
       (let ((url (string-append api "/documents/search?ref=" (url-encode (master-ref api))
-                    "&q=" (url-encode (str (string-append "[[at(document.type, \""
-                                                    kind "\")]]")))
+                    "&q=" (url-encode (string-append "[[at(document.type, \""
+                                                    kind "\")]]"))
                     "&pageSize=100&orderings=%5Bdocument.first_publication_date%20desc%5D&page=")))
         (let loop ((page 1) (pages '()))
           (let* ((response (get-response (string-append url (number->string page))))
@@ -44,7 +51,7 @@
 
     (define (prismic repo kind)
       (let ((cache (string-append ".cache/" repo "-" kind ".json")))
-        (unless (file-exists? ".cache") (.mkdir (Path ".cache")))
+        (unless (file-exists? ".cache") (create-directory ".cache"))
         (if (and (equal? (get-environment-variable "PRISMIC_CACHED") "1") (file-exists? cache))
             (vector->list (call-with-input-file cache json-read))
             (let ((rows (published (string-append "https://" repo ".cdn.prismic.io/api/v2") kind))

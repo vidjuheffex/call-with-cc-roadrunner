@@ -3,8 +3,8 @@
 (define-library (headlines)
   (export headline excerpt archive-excerpt)
   (import (scheme base) (prismic) (only (roadrunner content) markdown->sxml)
-          (only (ocotillo python) dot-syntax call/kw none?) (only builtins str)
-          (only textwrap shorten) (only re match sub))
+          (only (srfi 13) string-tokenize string-join string-trim-both string-index-right)
+          (only (srfi 14) char-set-complement char-set:whitespace))
   (begin
     (define (inline-title block)
       (define source (field block 'text))
@@ -50,14 +50,25 @@
 
     ;; Prefer a complete thought. Allow a little extra room for a long
     ;; opening sentence before falling back to a word boundary.
+    (define word-chars (char-set-complement char-set:whitespace))
     (define (preview source limit)
-      (let ((s (sub "\\s+" " " (str source))))
-        (if (<= (string-length s) limit) s
-            (let* ((pattern (.format ".{{1,{}}}[.!?][’”'\"]?(?= |$)" (+ limit 28)))
-                   (sentence (match pattern s)))
-              (if (not (none? sentence))
-                  (.group sentence)
-                  (call/kw shorten s limit (placeholder "…")))))))
+      (define words (string-tokenize source word-chars))
+      (define text (string-join words " "))
+      (define size (string-length text))
+      (define (sentence-end? end)
+        (let ((last (string-ref text (- end 1))))
+          (memv (if (and (> end 1) (memv last '(#\’ #\” #\' #\")))
+                    (string-ref text (- end 2))
+                    last)
+                '(#\. #\! #\?))))
+      (if (<= size limit) text
+          (let loop ((end (min size (+ limit 30))))
+            (cond ((zero? end)
+                   (string-append (substring text 0 (or (string-index-right text #\space 0 limit) 0)) "…"))
+                  ((and (or (= end size) (char=? (string-ref text end) #\space))
+                        (sentence-end? end))
+                   (substring text 0 end))
+                  (else (loop (- end 1)))))))
 
     (define (archive-excerpt value parts)
       (let ((s (excerpt value parts)))
@@ -67,7 +78,7 @@
       (and (pair? nodes)
            (let ((node (car nodes)))
              (or (and (pair? node) (eq? (car node) 'p)
-                      (let ((s (.strip (str (prose node)))))
+                      (let ((s (string-trim-both (prose node))))
                         (and (not (string=? s "")) (preview s 210))))
                  (first-paragraph (cdr nodes))))))
 
@@ -80,10 +91,10 @@
                               (if (assq 'text block) (string-append (field block 'text) " ") ""))
                             (vector->list value))))
                     (else ""))))
-        (if (string=? (.strip (str summary)) "")
+        (if (string=? (string-trim-both summary) "")
             ;; Markdown and video URLs alternate in the article body.
             (let loop ((rest parts))
               (and (pair? rest)
                    (or (first-paragraph (markdown->sxml (car rest)))
                        (and (pair? (cdr rest)) (loop (cddr rest))))))
-            (.strip (str summary)))))))
+            (string-trim-both summary))))))

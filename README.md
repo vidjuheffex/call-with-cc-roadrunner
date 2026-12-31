@@ -27,9 +27,9 @@ also fetches the latest published revision. No credentials are needed.
 - `editorial.sld` defines typography, responsive grids, spacing and code styles.
 - `assets/fonts/` contains Newsreader and DM Sans with their OFL licenses.
 
-The Scheme libraries use Ocotillo's Python interop for standard utilities
-including paths, URL encoding, regular expressions and seeded randomness.
-Python scripts verify the export and test the site in Chromium.
+Scheme owns content processing, asset selection and caching. See the
+[Python import audit](interop.md) for the remaining host dependencies and
+the bundled Ocotillo libraries used in their place.
 
 ## Archive tags
 

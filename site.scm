@@ -120,7 +120,7 @@
            (span (@ (class "author")) "Julian Herrera")
            (nav (@ (aria-label "Main"))
              (a (@ (href ,(url-for index)) ,@(if (eq? active 'writing) '((aria-current "page")) '())) "Writing")
-             (a (@ (href ,(url-for ecosystem)) ,@(if (eq? active 'scheme) '((aria-current "page")) '())) "Ocotillo")
+             (a (@ (href ,(url-for ecosystem)) ,@(if (eq? active 'scheme) '((aria-current "page")) '())) "Scheme")
              (a (@ (href ,(url-for filmography)) ,@(if (eq? active 'films) '((aria-current "page")) '())) "Filmography")
              (a (@ (class "search-link") (aria-label "Search writing")
                    (href ,(string-append (url-for index) "#search"))) (span ""))))

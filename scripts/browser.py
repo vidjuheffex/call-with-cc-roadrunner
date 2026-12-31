@@ -43,7 +43,7 @@ def check(base):
                 )
                 page.goto(url)
                 if file == root / "scheme/index.html":
-                    expect(page.locator("nav [aria-current]")).to_have_text("Ocotillo")
+                    expect(page.locator("nav [aria-current]")).to_have_text("Scheme")
                     for repo in ("ocotillo", "ocotillo-roadrunner", "ocotillo-css",
                                  "ocotillo-reactive", "ocotillo-bamboo", "ocotillo-shotgun"):
                         docs = repo + ("/docs/" if repo == "ocotillo" else "/")

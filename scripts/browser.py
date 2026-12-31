@@ -44,6 +44,13 @@ def check(base):
                 page.goto(url)
                 if file == root / "scheme/index.html":
                     expect(page.locator("nav [aria-current]")).to_have_text("Scheme")
+                    tools = page.get_by_role("list", name="Editor tools")
+                    expect(tools.get_by_role("heading", name="Quiver")).to_be_visible()
+                    repo_url = "https://github.com/vidjuheffex/quiver"
+                    expect(tools.get_by_text("GitHub")).to_have_attribute("href", repo_url)
+                    expect(tools.get_by_text("Demo")).to_have_attribute(
+                        "href", repo_url + "/blob/main/docs/quiver-demo.gif"
+                    )
                     for repo in ("ocotillo", "ocotillo-roadrunner", "ocotillo-css",
                                  "ocotillo-reactive", "ocotillo-bamboo", "ocotillo-shotgun"):
                         docs = repo + ("/docs/" if repo == "ocotillo" else "/")

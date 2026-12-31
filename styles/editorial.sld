@@ -144,7 +144,10 @@
         (rule ".ecosystem li" (display grid) (grid-template-columns "22% 1fr auto")
               (align-items baseline) (gap 4%) (padding-block 1.25rem)
               (border-bottom 1px solid (var --line)))
-        (rule ".ecosystem h2" (font-size "clamp(1.55rem,2.5vw,2rem)"))
+        (rule ".ecosystem h2" ,overline (font-family "DM, sans-serif")
+              (color (var --soft)) (margin-bottom .75rem))
+        (rule ".ecosystem ul + h2" (margin-top 2.25rem))
+        (rule ".ecosystem h3" (font-size "clamp(1.55rem,2.5vw,2rem)"))
         (rule ".ecosystem li p" (color (var --soft)) (max-width 66ch))
         (rule ".ecosystem + footer" (border 0) (margin-top 0))
 

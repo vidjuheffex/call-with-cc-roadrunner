@@ -220,7 +220,7 @@
                (aria-label ,(string-append name " on GitHub"))) "GitHub"))))
 
   (define (library name slug description)
-    `(li (h2 ,name) (p ,description)
+    `(li (h3 ,name) (p ,description)
          ,(project-links name (string-append "ocotillo-" slug))))
 
   (define-page (ecosystem) "/scheme"
@@ -232,12 +232,22 @@
              (p "Ocotillo is my implementation of R7RS Scheme. It compiles to Python and JavaScript. I use it to build this site, right down to the stylesheets and the artwork you see here.")
              ,(project-links "Ocotillo" "ocotillo"))
            (img (@ (src "/assets/covers/ocotillo-scheme.svg") (alt ""))))
-         (ul (@ (aria-label "Ocotillo libraries"))
+         (h2 (@ (id "libraries")) "Libraries")
+         (ul (@ (aria-labelledby "libraries"))
            ,(library "Roadrunner" "roadrunner" "Write server routes and browser interactions in Scheme, or export a static site like this one.")
            ,(library "CSS" "css" "Build stylesheets with Scheme procedures and reuse the same rules across components.")
            ,(library "Reactive" "reactive" "Connect changing values to browser controls or Qt widgets, with undo and redo.")
            ,(library "Bamboo" "bamboo" "Build 3D scenes with Panda3D, from vertex data to materials and shaders.")
-           ,(library "Shotgun" "shotgun" "Query ShotGrid for shots, assets and tasks through its Python API.")))))
+           ,(library "Shotgun" "shotgun" "Query ShotGrid for shots, assets and tasks through its Python API."))
+         (h2 (@ (id "editor-tools")) "Editor tools")
+         (ul (@ (aria-labelledby "editor-tools"))
+           (li (h3 "Quiver")
+               (p "Move the cursor over a name in Emacs to see arrows connecting its definition to its uses. Works with Ocotillo’s language server through Eglot or lsp-mode.")
+               (div (@ (class "project-links"))
+                 (a (@ (href "https://github.com/vidjuheffex/quiver/blob/main/docs/quiver-demo.gif")
+                       (aria-label "Quiver demo in Emacs")) "Demo")
+                 (a (@ (href "https://github.com/vidjuheffex/quiver")
+                       (aria-label "Quiver on GitHub")) "GitHub")))))))
 
   (define-page (filmography)
     (layout "Filmography" 'films #f

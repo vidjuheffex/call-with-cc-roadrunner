@@ -65,10 +65,10 @@ from Prismic's S3 host. The test skips downloading the video files.
 
 ## Publishing
 
-The Pages workflow runs manually. Use **Actions → Publish call-with.cc** and
-select **Run workflow** on main. Each run pulls
-the latest published content and uploads only `dist/`. Republish after
-changes in Prismic. The static site does not implement draft previews,
+Every push to `main` builds and deploys the site. For Prismic-only updates,
+open **Actions → Publish call-with.cc** and select **Run workflow** on
+`main`. Each run fetches the latest published posts and uploads only
+`dist/`. The static site does not implement draft previews,
 Next.js API endpoints or Vercel analytics.
 
 GitHub Pages is configured for the public project path

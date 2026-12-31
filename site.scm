@@ -1,6 +1,6 @@
 ;; Initialize one public revision before registering routes or static files.
 (import (scheme base) (roadrunner) (roadrunner content) (editorial)
-        (prismic) (covers) (social) (credits) (journal) (headlines)
+        (prismic) (publishing) (covers) (social) (credits) (journal) (headlines)
         (only (srfi 1) delete-duplicates) (only (srfi 132) list-sort))
 
 (define posts (map read-post (prismic "call-with-cc" "post")))
@@ -43,7 +43,8 @@
                                (preload "metadata") (src ,(cadr parts))) "")
                     (article-body (cddr parts))))))
 
-(define (article-path post) (string-append "/post/" (uid post) "/"))
+(define (xml-response mime body)
+  (make-response 200 (list (cons "Content-Type" (string-append mime "; charset=utf-8"))) body))
 
 (define (article-preview post)
   (cons (string->symbol (article-path post))
@@ -65,6 +66,9 @@
 (define-app site
   (static-route "/assets" "assets")
   (styles editorial)
+  (get "/feed.xml" (lambda (request) (xml-response "application/atom+xml" (atom-feed posts))))
+  (get "/sitemap.xml" (lambda (request) (xml-response "application/xml" (sitemap posts))))
+  (get "/robots.txt" (lambda (request) (text-response robots)))
   (define (link post) (url-for article (uid post)))
   (define (layout name active post content)
     (define films? (eq? active 'films))
@@ -72,15 +76,20 @@
                        (films? "/filmography/") (else "/")))
     (define image (cdr (assq (string->symbol path) previews)))
     (define description
-      (cond (post (or (excerpt (field post 'excerpt) (blocks post)) name))
+      (cond (post (summary post))
             (films? "Julian Herrera’s pipeline engineering and visual effects credits across animation, television and film.")
             (else "Julian Herrera on programming, photography and visual effects.")))
     `(html (@ (lang "en"))
        (head (meta (@ (charset "utf-8")))
              (meta (@ (name "viewport") (content "width=device-width, initial-scale=1")))
              (title ,name " | call-with.cc")
-             ,@(share-head path image (if post name (string-append name " by Julian Herrera"))
-                           description post)
+             (link (@ (rel "alternate") (type "application/atom+xml")
+                      (title "call-with.cc") (href "/feed.xml")))
+             ,@(if (eq? active 'missing)
+                   '((meta (@ (name "robots") (content "noindex"))))
+                   (cons (structured-data path name description image post)
+                         (share-head path image (if post name (string-append name " by Julian Herrera"))
+                                     description post)))
              (link (@ (rel "icon") (href "/assets/syntax.svg") (type "image/svg+xml"))))
        (body
          (header (@ (class "wrap mast"))
@@ -94,7 +103,7 @@
                    (href ,(string-append (url-for index) "#search"))) (span ""))))
          ,content
          (footer (@ (class "wrap"))
-           (span "© Julian Herrera") (a (@ (href "#top")) "Back to top ↑")))))
+           (span "© Julian Herrera") (a (@ (href "/feed.xml")) "Feed") (a (@ (href "#top")) "Back to top ↑")))))
 
   (define (meta-line post)
     `(div (@ (class "meta"))
@@ -140,6 +149,17 @@
        (div (@ (class "frame"))
          (img (@ (src ,(cover post)) (alt "") (fetchpriority "high"))))))
 
+  (define (missing-page)
+    (layout "Page not found" 'missing #f
+      `(main (@ (class "wrap story"))
+         (div (@ (class "meta")) "404")
+         (h1 "Page not found")
+         (p "The link may be out of date. Try the archive or search by title or tag.")
+         (a (@ (class "read") (href ,(string-append (url-for index) "#archive"))) "← Browse the archive"))))
+
+  ;; The static host supplies the 404 status when serving this file.
+  (define-page (missing) "/404.html" (missing-page))
+
   (define-page (index)
     (layout "Writing" 'writing #f
       `(main (@ (class "wrap home"))
@@ -170,7 +190,7 @@
                  `((img (@ (class "hero") (src ,(hero post)) (alt ,(label (alt post) (title post)))))))
              (article ,@(article-body (blocks post)))
              (a (@ (class "read") (href ,(url-for index))) "← All writing")))
-        (text-response "Not found" 404))))
+        (sxml-response (missing-page) 404))))
   (static-paths (map link posts))
 
   (define-page (filmography)

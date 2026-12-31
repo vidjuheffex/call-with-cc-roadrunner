@@ -7,6 +7,8 @@ import struct
 import subprocess
 import tempfile
 import sys
+import xml.etree.ElementTree as ET
+from datetime import datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -24,12 +26,19 @@ class Page(HTMLParser):
         self.links = set()
         self.tags = []
         self.meta = {}
+        self.schema = None
+        self.in_schema = False
         self.feed(file.read_text())
         self.close()
 
     def handle_starttag(self, tag, attrs):
         self.tags.append(tag)
         fields = dict(attrs)
+        if tag == "script":
+            self.in_schema = fields.get("type") == "application/ld+json"
+        if tag == "link" and fields.get("type") == "application/atom+xml":
+            assert fields["rel"] == "alternate"
+            self.meta["feed"] = fields["href"]
         if tag == "meta":
             self.meta[fields.get("property") or fields.get("name")] = fields.get("content")
         if tag == "link" and fields.get("rel") == "canonical":
@@ -46,6 +55,46 @@ class Page(HTMLParser):
             assert dest.is_file(), (self.file, dest)
 
 
+    def handle_data(self, data):
+        if self.in_schema:
+            assert self.schema is None
+            self.schema = json.loads(data)
+
+    def handle_endtag(self, tag):
+        if tag == "script":
+            self.in_schema = False
+
+
+def verify_discovery(posts, pages, origin):
+    """Compare generated XML to the published revision and canonical HTML."""
+    atom = "{http://www.w3.org/2005/Atom}"
+    sm = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+    feed = ET.parse(ROOT / "feed.xml").getroot()
+    assert feed.tag == atom + "feed"
+    assert feed.find(atom + "link[@rel='self']").get("href") == origin + "feed.xml"
+    entries = feed.findall(atom + "entry")
+    assert len(entries) == len(posts)
+    urls = ET.parse(ROOT / "sitemap.xml").getroot().findall(sm + "url")
+    locations = {item.findtext(sm + "loc"): item.findtext(sm + "lastmod") for item in urls}
+    assert len(urls) == len(pages)
+    assert set(locations) == {page.meta["canonical"] for page in pages.values()}
+    assert f"Sitemap: {origin}sitemap.xml" in (ROOT / "robots.txt").read_text().splitlines()
+    for entry, post in zip(entries, posts, strict=True):
+        path = f"post/{post['uid']}/"
+        page = pages[path + "index.html"]
+        url = origin + path
+        assert entry.findtext(atom + "id") == entry.find(atom + "link").get("href") == url
+        assert entry.findtext(atom + "title") == page.schema["headline"] == page.meta["og:title"]
+        assert entry.findtext(atom + "summary") == page.meta["description"]
+        tags = [tag.get("term") for tag in entry.findall(atom + "category")]
+        assert tags == page.schema["keywords"] == list(dict.fromkeys(post["tags"]))
+        published = datetime.fromisoformat(post["first_publication_date"]).isoformat()
+        modified = datetime.fromisoformat(post["last_publication_date"]).isoformat()
+        assert entry.findtext(atom + "published") == page.schema["datePublished"] == published
+        assert entry.findtext(atom + "updated") == page.schema["dateModified"] == locations[url] == modified
+    assert feed.findtext(atom + "updated") == max(e.findtext(atom + "updated") for e in entries)
+
+
 def verify(prefix):
     """Require complete coverage of every UID and film, and no server files."""
     rows = json.loads(Path(".cache/call-with-cc-post.json").read_text())
@@ -55,11 +104,22 @@ def verify(prefix):
         file.relative_to(ROOT).as_posix(): Page(file, prefix)
         for file in ROOT.rglob("*.html")
     }
+    missing = pages.pop("404.html")
+    assert missing.meta["robots"] == "noindex" and "canonical" not in missing.meta
+    assert missing.schema is None and prefix in missing.links
     assert len(pages) == 2 + len(posts)
     origin = "https://www.call-with.cc/"
+    verify_discovery(posts, pages, origin)
     images = set()
     for path, page in pages.items():
         meta = page.meta
+        assert meta["feed"] == prefix + "feed.xml"
+        schema = page.schema
+        assert schema["@context"] == "https://schema.org"
+        assert schema["url"] == meta["canonical"] and schema["image"] == meta["og:image"]
+        assert schema["description"] == meta["description"]
+        assert schema["author"]["name"] == meta["author"]
+        assert schema["@type"] == {"index.html": "Blog", "filmography/index.html": "CollectionPage"}.get(path, "BlogPosting")
         assert meta["og:url"] == meta["canonical"] == origin + path.removesuffix("index.html")
         assert meta["og:type"] == ("article" if path.startswith("post/") else "website")
         assert meta["description"] == meta["og:description"] == meta["twitter:description"]
@@ -103,7 +163,7 @@ def verify(prefix):
             for block in data["content"]
         )
         assert page.tags.count("video") == videos, slug
-        assert "script" not in page.tags
+        assert page.tags.count("script") == 1  # Only the JSON-LD data block.
     for css in ROOT.rglob("*.css"):
         for asset in re.findall(r"""url\(['"]?(/[^)'"]+)""", css.read_text()):
             assert (
@@ -112,7 +172,7 @@ def verify(prefix):
             ), asset
     assert not list(ROOT.rglob("*.py")) and not list(ROOT.rglob("*.json"))
     print(
-        f"Verified {len(pages)} pages, {len(posts)} articles and {len(stills)} productions."
+        f"Verified feed, sitemap, robots.txt, 404, {len(pages)} pages, {len(posts)} articles and {len(stills)} productions."
     )
 
 

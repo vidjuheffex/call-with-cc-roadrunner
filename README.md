@@ -68,6 +68,18 @@ production count. Chromium also tests mobile and desktop layouts, image
 decoding, filtering, search and deep links. The two original videos stream
 from Prismic's S3 host. The test skips downloading the video files.
 
+## Feeds and discovery
+
+The footer and HTML alternate link point to `/feed.xml`, an Atom feed with
+article summaries in first-publication order. Each post keeps its canonical
+URL as its ID across edits. The feed update time tracks the latest edit.
+`publishing.sld` also generates `/sitemap.xml`, `/robots.txt`, and JSON-LD.
+The sitemap lists the homepage, filmography and published articles.
+
+Roadrunner exports ordinary GET responses directly. Configure the static
+host to serve `/404.html` with a 404 status for missing paths. Its links
+work from nested URLs, and the page is excluded from indexing.
+
 ## Link previews
 
 `social.sld` builds the Open Graph and X metadata and the SXML for each

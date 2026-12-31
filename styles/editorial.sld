@@ -130,6 +130,24 @@
           (rule ".cards" (column-count 1))
           (rule ".card" (padding-block .9rem))
           (rule ".card p" (font-size 1rem) (line-height 1.4)))
+        ;; Language introduction and library directory
+        (rule ".language" (display grid) (grid-template-columns "1.5fr 1fr")
+              (align-items center) (gap 6%) (padding-block "clamp(2rem,4vw,3.5rem)"))
+        (rule ".language h1" (font-size "clamp(2.7rem,5.9vw,5.6rem)"))
+        (rule ".language p" (max-width 52ch) (margin-block "1rem 1.25rem")
+              (font-size "clamp(1rem,1.4vw,1.18rem)"))
+        (rule ".language img" (width 100%) (aspect-ratio "2 / 1") (object-fit cover))
+        (rule ".project-links" ,row (gap 1.25rem) (font-size .9rem) (font-weight 600))
+        (rule ".project-links a" (text-decoration underline) (text-underline-offset .3em)
+              (text-decoration-color (var --accent)))
+        (rule ".ecosystem ul" (list-style none) (padding 0) (border-top 1px solid (var --ink)))
+        (rule ".ecosystem li" (display grid) (grid-template-columns "22% 1fr auto")
+              (align-items baseline) (gap 4%) (padding-block 1.25rem)
+              (border-bottom 1px solid (var --line)))
+        (rule ".ecosystem h2" (font-size "clamp(1.55rem,2.5vw,2rem)"))
+        (rule ".ecosystem li p" (color (var --soft)) (max-width 66ch))
+        (rule ".ecosystem + footer" (border 0) (margin-top 0))
+
         ;; Two independent lists keep the studio role beside its credits.
         (rule ".films h1" (font-size "clamp(2.25rem,3.6vw,3.5rem)") (margin-block ".8em .48em"))
         (rule ".credits" (display grid) (grid-template-columns "1fr 1.14fr")
@@ -220,8 +238,14 @@
           (rule ".feature" (grid-template-columns "1fr 1fr") (gap 4%))
           (rule ".feature h1" (font-size 5.6vw))
           (rule ".filters" (gap 1.1rem)))
+        (media "(max-width: 860px)"
+          (rule ".author" (display none)))
         (media "(max-width: 760px)"
-          (rule ".author" (display none))
+          (rule ".language" (display block))
+          (rule ".language img" (margin-top 1.75rem) (aspect-ratio "3 / 1"))
+          (rule ".ecosystem li" (grid-template-columns "1fr auto") (gap ".6rem 1rem"))
+          (rule ".ecosystem li p" (grid-column "1 / -1") (grid-row 2))
+          (rule ".ecosystem li .project-links" (gap .8rem))
           (rule ".feature" (display flex) (flex-direction column-reverse) (gap 1.75rem)
                 (align-items stretch) (padding-block "1.5rem 2.5rem"))
           (rule ".feature h1" (font-size "clamp(2.9rem,9vw,4.3rem)") (margin-block ".4em .25em"))
@@ -241,6 +265,6 @@
           (rule ".search-link" (width 1.5rem))
           (rule ".brand" (font-size 1.62rem))
           (rule ".story > h1" (font-size "clamp(2.3rem,10vw,2.85rem)")))
-        (media "(max-width: 370px)"
+        (media "(max-width: 480px)"
           (rule ".mast" (flex-wrap wrap) (padding-block .7rem))
           (rule "nav" (width 100%) (justify-content space-between)))))))

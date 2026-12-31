@@ -42,6 +42,13 @@ def check(base):
                     "index.html"
                 )
                 page.goto(url)
+                if file == root / "scheme/index.html":
+                    expect(page.locator("nav [aria-current]")).to_have_text("Ocotillo")
+                    for repo in ("ocotillo", "ocotillo-roadrunner", "ocotillo-css",
+                                 "ocotillo-reactive", "ocotillo-bamboo", "ocotillo-shotgun"):
+                        docs = repo + ("/docs/" if repo == "ocotillo" else "/")
+                        expect(page.locator(f'main a[href="https://www.call-with.cc/{docs}"]')).to_have_count(1)
+                        expect(page.locator(f'main a[href="https://github.com/vidjuheffex/{repo}"]')).to_have_count(1)
                 if file.parent.parent == root / "post":
                     expect(page.locator("h1")).to_have_count(1)
                     assert page.evaluate("""() => [...document.querySelectorAll('article pre')].every(

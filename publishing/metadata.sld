@@ -46,6 +46,7 @@
       (srl:sxml->xml-noindent
         `(urlset (@ (xmlns "http://www.sitemaps.org/schemas/sitemap/0.9"))
            (url (loc ,(absolute "/")))
+           (url (loc ,(absolute "/scheme/")))
            (url (loc ,(absolute "/filmography/")))
            ,@(map (lambda (post)
                     `(url (loc ,(absolute (article-path post)))

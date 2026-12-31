@@ -119,7 +119,9 @@ def verify(prefix):
     missing = pages.pop("404.html")
     assert missing.meta["robots"] == "noindex" and "canonical" not in missing.meta
     assert missing.schema is None and prefix in missing.links
-    assert len(pages) == 2 + len(posts)
+    assert len(pages) == 3 + len(posts)
+    assert "scheme/index.html" in pages
+    assert all(prefix + "scheme" in page.links or prefix + "scheme/" in page.links for page in pages.values())
     origin = "https://www.call-with.cc/"
     verify_discovery(posts, pages, origin)
     images = set()
@@ -131,7 +133,10 @@ def verify(prefix):
         assert schema["url"] == meta["canonical"] and schema["image"] == meta["og:image"]
         assert schema["description"] == meta["description"]
         assert schema["author"]["name"] == meta["author"]
-        assert schema["@type"] == {"index.html": "Blog", "filmography/index.html": "CollectionPage"}.get(path, "BlogPosting")
+        assert schema["@type"] == (
+            "BlogPosting" if path.startswith("post/") else
+            "Blog" if path == "index.html" else "CollectionPage"
+        )
         assert meta["og:url"] == meta["canonical"] == origin + path.removesuffix("index.html")
         assert meta["og:type"] == ("article" if path.startswith("post/") else "website")
         assert meta["description"] == meta["og:description"] == meta["twitter:description"]

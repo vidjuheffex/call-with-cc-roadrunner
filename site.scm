@@ -66,6 +66,7 @@
                      (published post) (list (cover post)))))
 
 (save-bytes ".cache/journal.svg" (string->utf8 (cover-svg "call-with.cc")))
+(save-bytes "assets/covers/ocotillo-scheme.svg" (string->utf8 (cover-svg "ocotillo-scheme")))
 (define previews
   (render-cards
     (append
@@ -73,6 +74,9 @@
         (cons (string->symbol "/")
               (social-card '("Writing " (em "&") " photographs") '("Journal") ""
                            '("/.cache/journal.svg")))
+        (cons (string->symbol "/scheme/")
+              (social-card '("Ocotillo " (em "Scheme")) '("Open source") ""
+                           '("/assets/covers/ocotillo-scheme.svg")))
         (cons (string->symbol "/filmography/")
               (social-card '("Filmography") '("Animation" "Visual effects") "" film-stills)))
       (map article-preview posts))))
@@ -87,10 +91,12 @@
   (define (layout name active post content)
     (define films? (eq? active 'films))
     (define path (cond (post (article-path post))
+                       ((eq? active 'scheme) "/scheme/")
                        (films? "/filmography/") (else "/")))
     (define image (cdr (assq (string->symbol path) previews)))
     (define description
       (cond (post (summary post))
+            ((eq? active 'scheme) "Ocotillo Scheme, its browser playground, and libraries for web development, reactive interfaces, 3D graphics and production tracking.")
             (films? "Julian Herrera’s pipeline engineering and visual effects credits across animation, television and film.")
             (else "Julian Herrera on programming, photography and visual effects.")))
     `(html (@ (lang "en"))
@@ -114,6 +120,7 @@
            (span (@ (class "author")) "Julian Herrera")
            (nav (@ (aria-label "Main"))
              (a (@ (href ,(url-for index)) ,@(if (eq? active 'writing) '((aria-current "page")) '())) "Writing")
+             (a (@ (href ,(url-for ecosystem)) ,@(if (eq? active 'scheme) '((aria-current "page")) '())) "Ocotillo")
              (a (@ (href ,(url-for filmography)) ,@(if (eq? active 'films) '((aria-current "page")) '())) "Filmography")
              (a (@ (class "search-link") (aria-label "Search writing")
                    (href ,(string-append (url-for index) "#search"))) (span ""))))
@@ -200,6 +207,37 @@
              (a (@ (class "read") (href ,(url-for index))) "← All writing")))
         (sxml-response (missing-page) 404))))
   (static-paths (map link posts))
+
+  ;; Each project publishes its own Pages site outside this export.
+  (define (project-links name repo)
+    (let ((root (absolute (string-append "/" repo "/"))))
+      `(div (@ (class "project-links"))
+         ,@(if (string=? repo "ocotillo")
+               `((a (@ (href ,root)) "Try in browser ↗")) '())
+         (a (@ (href ,(if (string=? repo "ocotillo") (string-append root "docs/") root))
+               (aria-label ,(string-append name " documentation"))) "Docs")
+         (a (@ (href ,(string-append "https://github.com/vidjuheffex/" repo))
+               (aria-label ,(string-append name " on GitHub"))) "GitHub"))))
+
+  (define (library name slug description)
+    `(li (h2 ,name) (p ,description)
+         ,(project-links name (string-append "ocotillo-" slug))))
+
+  (define-page (ecosystem) "/scheme"
+    (layout "Ocotillo Scheme" 'scheme #f
+      `(main (@ (class "wrap ecosystem"))
+         (div (@ (class "language"))
+           (div
+             (h1 "Ocotillo " (em "Scheme"))
+             (p "Ocotillo is my implementation of R7RS Scheme. It compiles to Python and JavaScript. I use it to build this site, right down to the stylesheets and the artwork you see here.")
+             ,(project-links "Ocotillo" "ocotillo"))
+           (img (@ (src "/assets/covers/ocotillo-scheme.svg") (alt ""))))
+         (ul (@ (aria-label "Ocotillo libraries"))
+           ,(library "Roadrunner" "roadrunner" "Write server routes and browser interactions in Scheme, or export a static site like this one.")
+           ,(library "CSS" "css" "Build stylesheets with Scheme procedures and reuse the same rules across components.")
+           ,(library "Reactive" "reactive" "Connect changing values to browser controls or Qt widgets, with undo and redo.")
+           ,(library "Bamboo" "bamboo" "Build 3D scenes with Panda3D, from vertex data to materials and shaders.")
+           ,(library "Shotgun" "shotgun" "Query ShotGrid for shots, assets and tasks through its Python API.")))))
 
   (define-page (filmography)
     (layout "Filmography" 'films #f

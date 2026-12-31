@@ -44,6 +44,9 @@ def check(base):
                 page.goto(url)
                 if file == root / "scheme/index.html":
                     expect(page.locator("nav [aria-current]")).to_have_text("Scheme")
+                    community = page.get_by_role("list", name="Community")
+                    invite = community.get_by_role("link", name="Join the Scheme Discord")
+                    expect(invite).to_have_attribute("href", "https://discord.gg/ZcTYrdx")
                     tools = page.get_by_role("list", name="Editor tools")
                     expect(tools.get_by_role("heading", name="Quiver")).to_be_visible()
                     repo_url = "https://github.com/vidjuheffex/quiver"

@@ -247,7 +247,14 @@
                  (a (@ (href "https://github.com/vidjuheffex/quiver/blob/main/docs/quiver-demo.gif")
                        (aria-label "Quiver demo in Emacs")) "Demo")
                  (a (@ (href "https://github.com/vidjuheffex/quiver")
-                       (aria-label "Quiver on GitHub")) "GitHub")))))))
+                       (aria-label "Quiver on GitHub")) "GitHub"))))
+         (h2 (@ (id "community")) "Community")
+         (ul (@ (aria-labelledby "community"))
+           (li (h3 "Scheme Discord")
+               (p "Whatever flavor of Scheme you use, join the conversation and ask questions. For Ocotillo, head to its dedicated channel.")
+               (div (@ (class "project-links"))
+                 (a (@ (href "https://discord.gg/ZcTYrdx")
+                       (aria-label "Join the Scheme Discord")) "Join ↗")))))))
 
   (define-page (filmography)
     (layout "Filmography" 'films #f

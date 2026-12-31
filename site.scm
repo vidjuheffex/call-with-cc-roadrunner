@@ -75,20 +75,41 @@
        ,@(map (lambda (tag) `(span (@ (class "tag")) ,tag)) (tags post))
        ,(published post)))
 
+  ;; Each preview is plain text, so links in the opening paragraph
+  ;; never become nested links inside an archive entry.
+  (define (summary-line post extract)
+    (let ((summary (extract (field post 'excerpt) (blocks post))))
+      (if summary `((p ,summary)) '())))
+
+  ;; Landscape photos and animated demonstrations benefit from the whole
+  ;; column. Keep generated prints, small logos and portraits beside the text.
+  (define (wide-cover? post)
+    (let* ((size (field post 'dimensions))
+           (width (field size 'width))
+           (height (field size 'height)))
+      (and (not (blank? (hero post)))
+           (>= width 560)
+           (or (>= (* 2 width) (* 3 height))
+               (and (>= width 800) (> width height) (field post 'animated?))))))
+
   (define (card post)
-    `(a (@ (class "card") (href ,(link post))
+    `(a (@ (class ,(if (wide-cover? post) "card wide" "card")) (href ,(link post))
            ,@(if (eq? post (car posts)) '((data-featured "true")) '()))
+       ,(meta-line post)
+       (h3 ,(title post))
        (div (@ (class "frame"))
-         (img (@ (src ,(cover post)) (alt "") (loading "lazy"))))
-       ,(meta-line post) (h3 ,(title post))))
+         ,(let ((size (field post 'dimensions)))
+            `(img (@ (src ,(cover post)) (alt "") (loading "lazy")
+                     (width ,(number->string (field size 'width)))
+                     (height ,(number->string (field size 'height)))))))
+       ,@(summary-line post archive-excerpt)))
 
   (define (feature post)
     `(a (@ (class "feature") (href ,(link post)))
        (div (@ (class "feature-copy"))
          ,(meta-line post)
          (h1 ,@(headline (field post 'headline)))
-         ,@(let ((summary (excerpt (field post 'excerpt) (blocks post))))
-             (if summary `((p ,summary)) '()))
+         ,@(summary-line post excerpt)
          (span (@ (class "read")) "Read essay " (span "↗")))
        (div (@ (class "frame"))
          (img (@ (src ,(cover post)) (alt "") (fetchpriority "high"))))))

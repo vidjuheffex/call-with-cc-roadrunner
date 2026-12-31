@@ -47,8 +47,14 @@ search and browser titles use plain text.
 
 For a custom summary, add an optional Key Text or Rich Text field with API ID
 `excerpt` to the post model. Leave it blank to use the first nonempty Markdown
-paragraph, shortened to 210 characters at a word boundary. Images, headings
+paragraph. Images, headings
 and code blocks are skipped. A post without prose gets no summary.
+Automatic previews aim for 210 characters in the feature and 145 in the
+archive, allowing up to 30 extra characters to finish a sentence. Longer
+openings break at a word boundary. The archive uses Prismic dimensions to
+give wide images and larger landscape animations a full column. Other
+images sit beside the text at their original proportions.
+Stories flow down each column in publication order.
 
 ## Static export
 

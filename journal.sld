@@ -48,6 +48,7 @@
              (uid (field row 'uid))
              (hero (field data 'hero_image))
              (url (optional-string hero 'url))
+             (local (image url))
              (markdown (local-markdown (text (field data 'content) "\n\n"))))
         (when (none? (fullmatch "[\\w-][\\w.-]*" uid)) (error "Invalid post UID" uid))
         (list (cons 'uid uid) (cons 'title (text (field data 'title) " "))
@@ -55,7 +56,11 @@
               (cons 'headline (field data 'title))
               (cons 'excerpt (cond ((assq 'excerpt data) => cdr) (else #f)))
               (cons 'date (substring (field row 'first_publication_date) 0 10))
-              (cons 'hero (image url)) (cons 'alt (optional-string hero 'alt))
+              (cons 'dimensions (if (and (pair? hero) (assq 'dimensions hero))
+                                    (field hero 'dimensions)
+                                    '((width . 960) (height . 640))))
+              (cons 'animated? (.endswith (str local) ".gif"))
+              (cons 'hero local) (cons 'alt (optional-string hero 'alt))
               (cons 'original url)
               (cons 'blocks (python-list->list
                 (split "<video src=\"(https://prismic-io\\.s3\\.amazonaws\\.com/call-with-cc/[\\w.-]+\\.mp4)\\s*\" controls loop muted></video>"

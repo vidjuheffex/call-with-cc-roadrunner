@@ -1,10 +1,10 @@
 ;; Author formatting stays separate from the plain text used by search,
 ;; metadata and the browser tab. Never place a link inside the feature link.
 (define-library (headlines)
-  (export headline excerpt)
+  (export headline excerpt archive-excerpt)
   (import (scheme base) (prismic) (only (roadrunner content) markdown->sxml)
-          (only (ocotillo python) dot-syntax) (only builtins str)
-          (only textwrap shorten))
+          (only (ocotillo python) dot-syntax call/kw none?) (only builtins str)
+          (only textwrap shorten) (only re match sub))
   (begin
     (define (inline-title block)
       (define source (field block 'text))
@@ -48,12 +48,27 @@
             ((eq? (car node) 'br) " ")
             (else (apply string-append (map prose (cdr node))))))
 
+    ;; Prefer a complete thought. Allow a little extra room for a long
+    ;; opening sentence before falling back to a word boundary.
+    (define (preview source limit)
+      (let ((s (sub "\\s+" " " (str source))))
+        (if (<= (string-length s) limit) s
+            (let* ((pattern (.format ".{{1,{}}}[.!?][’”'\"]?(?= |$)" (+ limit 28)))
+                   (sentence (match pattern s)))
+              (if (not (none? sentence))
+                  (.group sentence)
+                  (call/kw shorten s limit (placeholder "…")))))))
+
+    (define (archive-excerpt value parts)
+      (let ((s (excerpt value parts)))
+        (and s (preview s 145))))
+
     (define (first-paragraph nodes)
       (and (pair? nodes)
            (let ((node (car nodes)))
              (or (and (pair? node) (eq? (car node) 'p)
                       (let ((s (.strip (str (prose node)))))
-                        (and (not (string=? s "")) (shorten s 210))))
+                        (and (not (string=? s "")) (preview s 210))))
                  (first-paragraph (cdr nodes))))))
 
     (define (excerpt value parts)

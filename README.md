@@ -74,8 +74,11 @@ from Prismic's S3 host. The test skips downloading the video files.
 1200 × 630 card. Canonical and image URLs always use https://www.call-with.cc/.
 `render_cards.py` uses local Chromium, bundled fonts, and cached artwork.
 The renderer only runs Chromium when cards change. Generated PNGs live in
-`assets/social/` and ship with the static export. Restart development after
-changing `social.css` or the renderer.
+`assets/social/` and ship with the static export. Cards are keyed by page path.
+Every image fits inside its frame without cropping. Filmography takes the
+first still from each credits section. `social.js` fits headlines and freezes
+GIFs in the build browser. Restart development after changing card CSS,
+JavaScript or the renderer.
 
 ## Publishing
 

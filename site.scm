@@ -1,6 +1,6 @@
 ;; Initialize one public revision before registering routes or static files.
 (import (scheme base) (roadrunner) (roadrunner content) (editorial)
-        (prismic) (social) (credits) (journal) (headlines)
+        (prismic) (covers) (social) (credits) (journal) (headlines)
         (only (srfi 1) delete-duplicates) (only (srfi 132) list-sort))
 
 (define posts (map read-post (prismic "call-with-cc" "post")))
@@ -43,13 +43,24 @@
                                (preload "metadata") (src ,(cadr parts))) "")
                     (article-body (cddr parts))))))
 
+(define (article-path post) (string-append "/post/" (uid post) "/"))
+
+(define (article-preview post)
+  (cons (string->symbol (article-path post))
+        (social-card (headline (field post 'headline)) (tags post)
+                     (published post) (list (cover post)))))
+
+(save-bytes ".cache/journal.svg" (string->utf8 (cover-svg "call-with.cc")))
 (define previews
   (render-cards
-    (map (lambda (post)
-           (list (headline (field post 'headline)) (tags post)
-                 (published post) (list (cover post))))
-         posts)))
-(define article-images (map cons (map uid posts) (cddr previews)))
+    (append
+      (list
+        (cons (string->symbol "/")
+              (social-card '("Writing " (em "&") " photographs") '("Journal") ""
+                           '("/.cache/journal.svg")))
+        (cons (string->symbol "/filmography/")
+              (social-card '("Filmography") '("Animation" "Visual effects") "" film-stills)))
+      (map article-preview posts))))
 
 (define-app site
   (static-route "/assets" "assets")
@@ -57,10 +68,9 @@
   (define (link post) (url-for article (uid post)))
   (define (layout name active post content)
     (define films? (eq? active 'films))
-    (define path (cond (post (string-append (link post) "/"))
+    (define path (cond (post (article-path post))
                        (films? "/filmography/") (else "/")))
-    (define image (cond (post (cdr (assoc (uid post) article-images)))
-                        (films? (cadr previews)) (else (car previews))))
+    (define image (cdr (assq (string->symbol path) previews)))
     (define description
       (cond (post (or (excerpt (field post 'excerpt) (blocks post)) name))
             (films? "Julian Herrera’s pipeline engineering and visual effects credits across animation, television and film.")

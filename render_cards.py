@@ -9,40 +9,10 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 
-def render(page, markup, output):
-    """Fit the headline after web fonts load and freeze animated demos."""
+def render(page, markup, script, output):
+    """Capture the template once its layout has settled."""
     page.set_content(markup)
-    page.evaluate(r"""async () => {
-        await document.fonts.ready;
-        for (const image of [...document.images]) {
-            await image.decode();
-            const animated = /\.gif$/i.test(image.src);
-            if (animated) {
-                const frame = await createImageBitmap(await (await fetch(image.src)).blob());
-                const canvas = document.createElement('canvas');
-                canvas.width = frame.width;
-                canvas.height = frame.height;
-                canvas.getContext('2d').drawImage(frame, 0, 0);
-                image.src = canvas.toDataURL();
-            }
-            // Keep wide screenshots, logos and captions readable at card size.
-            if (animated || image.src.includes('/assets/prismic/') &&
-                (image.naturalWidth > image.naturalHeight * 1.2 || image.naturalWidth < 520)) {
-                const backdrop = image.cloneNode();
-                backdrop.className = 'backdrop';
-                image.before(backdrop);
-                await backdrop.decode();
-                image.className = 'demo';
-                await image.decode();
-            }
-        }
-        const title = document.querySelector('h1');
-        for (let size = 84; size >= 20; size -= 2) {
-            title.style.fontSize = size + 'px';
-            if (title.parentElement.offsetHeight <= 350 && title.scrollWidth <= title.clientWidth) return;
-        }
-        throw Error('Oversized title: ' + title.innerText);
-    }""")
+    page.evaluate(script)
     data = page.screenshot()
     temp = Path(".cache") / output.name
     temp.write_bytes(data)
@@ -50,26 +20,27 @@ def render(page, markup, output):
 
 
 def main(cards):
-    """Return immutable image URLs in the same order as the input cards."""
+    """Return immutable image URLs keyed by canonical page path."""
     directory = Path("assets/social")
     directory.mkdir(exist_ok=True)
     style = Path("social.css").read_text()
+    script = Path("social.js").read_text()
     assets = {url: Path(url[1:]) for url in re.findall(r"url\((.*?)\)", style)}
-    base = hashlib.sha256(Path(__file__).read_bytes() + style.encode())
+    base = hashlib.sha256(Path(__file__).read_bytes() + style.encode() + script.encode())
     for font in assets.values():
         base.update(font.read_bytes())
     jobs = {}
-    urls = []
-    for card in cards:
+    urls = {}
+    for key, card in cards.items():
         digest = base.copy()
         digest.update(card.encode())
         for url in re.findall(r'<img src="([^"]+)"', card):
-            if not url.startswith(("/assets/", "/.cache/journal.svg")) or ".." in Path(url).parts:
+            if not url.startswith(("/assets/", "/.cache/")) or ".." in Path(url).parts:
                 raise ValueError(url)
             assets[url] = Path(url[1:])
             digest.update(assets[url].read_bytes())
         output = directory / (digest.hexdigest()[:24] + ".png")
-        urls.append("/" + output.as_posix())
+        urls[key] = "/" + output.as_posix()
         if not output.exists():
             jobs[output] = f"<!doctype html><style>{style}</style>{card}"
 
@@ -92,10 +63,10 @@ def main(cards):
             page.route("**/*", serve)
             page.goto(origin)
             for output, markup in jobs.items():
-                render(page, markup, output)
+                render(page, markup, script, output)
             browser.close()
     for file in directory.glob("*.png"):
-        if re.fullmatch("[a-f0-9]{24}", file.stem) and "/" + file.as_posix() not in urls:
+        if re.fullmatch("[a-f0-9]{24}", file.stem) and "/" + file.as_posix() not in urls.values():
             file.unlink()
     return urls
 

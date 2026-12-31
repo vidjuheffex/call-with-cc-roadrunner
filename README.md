@@ -59,9 +59,9 @@ Stories flow down each column in publication order.
 ## Static export
 
 ```sh
-make build BASE_PATH=/call-with-cc-roadrunner/
+make build
 uv run --with playwright playwright install chromium
-make check BASE_PATH=/call-with-cc-roadrunner/
+make check
 ```
 
 The build validates every internal link, stylesheet asset, article UID and
@@ -77,7 +77,6 @@ open **Actions → Publish call-with.cc** and select **Run workflow** on
 `dist/`. The static site does not implement draft previews,
 Next.js API endpoints or Vercel analytics.
 
-GitHub Pages is configured for the public project path
-`/call-with-cc-roadrunner/`. For a future custom domain at the root, switch
-the workflow's BASE_PATH to `/` before rebuilding. No custom domain or DNS
-changes are part of this migration.
+GitHub Pages uses `www.call-with.cc` as its custom domain. The build uses
+the default root path `/`. To test a project subpath locally, run
+`make check BASE_PATH=/call-with-cc-roadrunner/`.

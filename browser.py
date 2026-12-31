@@ -24,20 +24,33 @@ def check(base):
             threading.Thread(target=server.serve_forever, daemon=True).start()
             origin = f"http://127.0.0.1:{server.server_port}{base}/"
             browser = pw.chromium.launch()
-            page = browser.new_page()
             errors = []
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            page.on(
-                "response", lambda r: errors.append(r.url) if r.status >= 400 else None
-            )
-            page.route(
-                "https://prismic-io.s3.amazonaws.com/**", lambda route: route.abort()
-            )
+
+            def open_page(*, scripts):
+                """Run layout checks offline and enable scripts only for interaction tests."""
+                page = browser.new_page(java_script_enabled=scripts)
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
+                page.route(
+                    "https://prismic-io.s3.amazonaws.com/**", lambda route: route.abort()
+                )
+                return page
+
+            page = open_page(scripts=False)
             for file in sorted(root.rglob("*.html")):
                 url = origin + file.relative_to(root).as_posix().removesuffix(
                     "index.html"
                 )
                 page.goto(url)
+                if file.parent.parent == root / "post":
+                    expect(page.locator("h1")).to_have_count(1)
+                    assert page.evaluate("""() => [...document.querySelectorAll('article pre')].every(
+                        pre => pre.closest('figure') && pre.firstElementChild.tagName === 'CODE'
+                            && getComputedStyle(pre).overflowX === 'auto'
+                    )"""), url
+                    assert page.evaluate("""() => [...document.querySelectorAll('pre .k')].every(
+                        token => getComputedStyle(token).color !== getComputedStyle(token.closest('code')).color
+                    )"""), url
                 page.evaluate("document.fonts.ready")
                 page.evaluate("""() => Promise.all([...document.images].map(img => {
                     img.loading = 'eager'; return img.decode();
@@ -47,6 +60,8 @@ def check(base):
                     assert page.evaluate(
                         "document.documentElement.scrollWidth <= innerWidth"
                     ), (url, width)
+            page.close()
+            page = open_page(scripts=True)
             page.goto(origin)
             title = page.locator(".feature h1").inner_text()
             featured = page.locator(".card[data-featured]")

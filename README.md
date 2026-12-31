@@ -24,6 +24,10 @@ also fetches the latest published revision. No credentials are needed.
   The source CSVs are reference material only.
 - `covers.sld` generates stable SVG prints for posts without hero images.
 - `site.scm` holds page templates and archive filters.
+- `reading.sld` preserves Roadrunner’s build-time Pygments tokens and adds
+  language captions around code. Use a fenced language such as `scheme`,
+  `python` or `js`. Use `text` or omit the language for plain output.
+  Article highlighting works with JavaScript disabled.
 - `editorial.sld` defines typography, responsive grids, spacing and code styles.
 - `assets/fonts/` contains Newsreader and DM Sans with their OFL licenses.
 

@@ -1,6 +1,6 @@
 ;; Initialize one public revision before registering routes or static files.
 (import (scheme base) (roadrunner) (roadrunner content) (editorial)
-        (prismic) (publishing) (covers) (social) (credits) (journal) (headlines)
+        (prismic) (reading) (publishing) (covers) (social) (credits) (journal) (headlines)
         (only (srfi 1) delete-duplicates) (only (srfi 132) list-sort))
 
 (define posts (map read-post (prismic "call-with-cc" "post")))
@@ -188,7 +188,7 @@
              (div (@ (class "byline")) "By Julian Herrera")
              ,@(if (blank? (hero post)) '()
                  `((img (@ (class "hero") (src ,(hero post)) (alt ,(label (alt post) (title post)))))))
-             (article ,@(article-body (blocks post)))
+             (article ,@(reading-blocks (article-body (blocks post))))
              (a (@ (class "read") (href ,(url-for index))) "← All writing")))
         (sxml-response (missing-page) 404))))
   (static-paths (map link posts))

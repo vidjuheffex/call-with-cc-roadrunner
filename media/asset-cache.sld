@@ -1,5 +1,5 @@
 ;; Shared file naming and cleanup for generated assets.
-(define-library (asset-cache)
+(define-library (media asset-cache)
   (export prune digest-text digest-files)
   (import (scheme base) (scheme file) (only (srfi 170) directory-files)
           (only (srfi 1) fold)

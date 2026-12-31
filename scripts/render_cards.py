@@ -21,8 +21,8 @@ def render(page, markup, script, output):
 
 def main(fonts, jobs):
     """Render the supplied batch using only assets from the local manifest."""
-    style = Path("social.css").read_text()
-    script = Path("social.js").read_text()
+    style = Path("publishing/social.css").read_text()
+    script = Path("publishing/social.js").read_text()
     urls = set(fonts)
     for _, _, images in jobs:
         urls.update(images)

@@ -1,4 +1,4 @@
-(import (scheme base) (headlines))
+(import (scheme base) (components headlines))
 
 (define (check expected actual)
   (unless (equal? expected actual) (error "Unexpected rendering" expected actual)))

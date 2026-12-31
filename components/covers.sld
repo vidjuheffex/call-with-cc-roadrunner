@@ -1,4 +1,4 @@
-(define-library (covers)
+(define-library (components covers)
   (export cover-svg)
   (import (scheme base) (srfi 27) (only (srfi 48) format))
   (begin

@@ -8,10 +8,10 @@ dev:
 
 build:
 	PRISMIC_CACHED=0 uv run --locked roadrunner export site.scm --base-path "$(BASE_PATH)" -o dist
-	uv run --locked python verify.py "$(BASE_PATH)"
+	uv run --locked python scripts/verify.py "$(BASE_PATH)"
 
 check: build
-	uv run --locked ocotillo test-headlines.scm
-	uv run --locked ocotillo test-journal.scm
-	uv run --locked python verify.py "$(BASE_PATH)" --cached
-	uv run --locked python browser.py "$(BASE_PATH)"
+	uv run --locked ocotillo --library-path . tests/test-headlines.scm
+	uv run --locked ocotillo --library-path . tests/test-journal.scm
+	uv run --locked python scripts/verify.py "$(BASE_PATH)" --cached
+	uv run --locked python scripts/browser.py "$(BASE_PATH)"

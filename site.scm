@@ -1,6 +1,8 @@
 ;; Initialize one public revision before registering routes or static files.
-(import (scheme base) (roadrunner) (roadrunner content) (editorial)
-        (prismic) (reading) (publishing) (covers) (social) (credits) (journal) (headlines)
+(import (scheme base) (roadrunner) (roadrunner content)
+        (content prismic) (content journal) (content credits)
+        (components covers) (components headlines) (components reading)
+        (styles editorial) (publishing metadata) (publishing social)
         (only (srfi 1) delete-duplicates) (only (srfi 132) list-sort))
 
 (define posts (map read-post (prismic "call-with-cc" "post")))

@@ -1,5 +1,5 @@
 ;; Production credits and their stills ship together, in display order.
-(define-library (credits)
+(define-library (content credits)
   (export studio-credits vfx-credits film-stills)
   (import (scheme base))
   (begin

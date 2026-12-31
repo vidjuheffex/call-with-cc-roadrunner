@@ -4,6 +4,26 @@ Julian Herrera’s writing and filmography. Roadrunner renders static HTML from
 published Prismic posts. The index adds optional search and topic filters.
 Articles and the filmography need no browser JavaScript.
 
+## Where to start
+
+Open [site.scm](site.scm) and search for `define-page (index)` near the bottom.
+The homepage maps `card` over the posts. Follow `card` up to see one preview,
+then read `layout` for the shared page shell. The next two routes after the
+homepage render an article and the filmography.
+
+| To change | Start here |
+| --- | --- |
+| What appears in a post | [Prismic fetch](content/prismic.sld) → [read-post](content/journal.sld) → the article route in [site.scm](site.scm) |
+| How a post looks | [Styles](styles/editorial.sld), [headlines](components/headlines.sld), [code blocks](components/reading.sld) and [fallback covers](components/covers.sld) |
+| Search and topic filters | [Archive interactions](assets/archive.js) and the homepage markup in [site.scm](site.scm) |
+| Filmography | [Credits](content/credits.sld). The CSVs in `reference/` are for lookup only. |
+| Feeds and sharing | [Site metadata](publishing/metadata.sld) and [social cards](publishing/social.sld) |
+
+Scheme imports mirror paths. For example, `(content journal)` loads
+`content/journal.sld`. The image and cache helpers live in `media/`.
+The [Makefile](Makefile) runs the Scheme tests in `tests/` and the Python
+checks in `scripts/`. Roadrunner writes the finished site to `dist/`.
+
 ## Local development
 
 Install uv and run `uv run --locked playwright install chromium` once. The lockfile pins Roadrunner 0.2.0 from PyPI.
@@ -15,26 +35,26 @@ images, so you can edit offline. Run `make build` to refresh, then restart the
 dev server. A direct `uv run --locked roadrunner export site.scm -o dist`
 also fetches the latest published revision. No credentials are needed.
 
-- `prismic.sld` uses Ocotillo fetch with a single public master ref across
+- `content/prismic.sld` uses Ocotillo fetch with a single public master ref across
   pages. It caches the raw posts in `.cache/call-with-cc-post.json`.
-- `journal.sld` downloads post images to `assets/prismic/`. Git ignores this
+- `content/journal.sld` downloads post images to `assets/prismic/`. Git ignores this
   cache. The static export includes the files so readers load them locally.
   Prismic supplies 320px still thumbnails and 800px alternatives for wider
   images. The full article retains GIF animation. The first build downloads
   the variants and later builds reuse them.
-- `image-size.sld` reads WebP and GIF canvas sizes from local headers. HTML
+- `media/image-size.sld` reads WebP and GIF canvas sizes from local headers. HTML
   reserves that space before each image arrives. Article photos below the
   hero load lazily. Wide archive cards select a larger still on desktop.
-- `credits.sld` lists film credits in display order. Stills live in
+- `content/credits.sld` lists film credits in display order. Stills live in
   `assets/wb/` and `assets/vfx/`. These are versioned with the site.
   The source CSVs are reference material only.
-- `covers.sld` generates stable SVG prints for posts without hero images.
+- `components/covers.sld` generates stable SVG prints for posts without hero images.
 - `site.scm` holds page templates and archive filters.
-- `reading.sld` preserves Roadrunner’s build-time Pygments tokens and adds
+- `components/reading.sld` preserves Roadrunner’s build-time Pygments tokens and adds
   language captions around code. Use a fenced language such as `scheme`,
   `python` or `js`. Use `text` or omit the language for plain output.
   Article highlighting works with JavaScript disabled.
-- `editorial.sld` defines typography, responsive grids, spacing and code styles.
+- `styles/editorial.sld` defines typography, responsive grids, spacing and code styles.
 - `assets/fonts/` contains Newsreader and DM Sans with their OFL licenses.
 
 Scheme owns content processing, asset selection and caching. See the
@@ -83,7 +103,7 @@ from Prismic's S3 host. The test skips downloading the video files.
 The footer and HTML alternate link point to `/feed.xml`, an Atom feed with
 article summaries in first-publication order. Each post keeps its canonical
 URL as its ID across edits. The feed update time tracks the latest edit.
-`publishing.sld` also generates `/sitemap.xml`, `/robots.txt`, and JSON-LD.
+`publishing/metadata.sld` also generates `/sitemap.xml`, `/robots.txt`, and JSON-LD.
 The sitemap lists the homepage, filmography and published articles.
 
 Roadrunner exports ordinary GET responses directly. Configure the static
@@ -92,13 +112,13 @@ work from nested URLs, and the page is excluded from indexing.
 
 ## Link previews
 
-`social.sld` builds the Open Graph and X metadata and the SXML for each
+`publishing/social.sld` builds the Open Graph and X metadata and the SXML for each
 1200 × 630 card. Canonical and image URLs always use https://www.call-with.cc/.
-`render_cards.py` uses local Chromium, bundled fonts, and cached artwork.
+`scripts/render_cards.py` uses local Chromium, bundled fonts, and cached artwork.
 The renderer only runs Chromium when cards change. Generated PNGs live in
 `assets/social/` and ship with the static export. Cards are keyed by page path.
 Every image fits inside its frame without cropping. Filmography takes the
-first still from each credits section. `social.js` fits headlines and freezes
+first still from each credits section. `publishing/social.js` fits headlines and freezes
 GIFs in the build browser. Restart development after changing card CSS,
 JavaScript or the renderer.
 

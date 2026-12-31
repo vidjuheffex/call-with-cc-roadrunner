@@ -1,6 +1,6 @@
-(define-library (social)
+(define-library (publishing social)
   (export social-card render-cards share-head)
-  (import (scheme base) (scheme file) (asset-cache) (srfi 180) (only (publishing) absolute)
+  (import (scheme base) (scheme file) (media asset-cache) (srfi 180) (only (publishing metadata) absolute)
           (only (srfi 152) string-drop)
           (only (srfi 170) create-directory)
           (only (srfi 115) regexp regexp-extract)
@@ -32,14 +32,14 @@
     (define (render-cards cards)
       (define font-url (regexp '(: "/assets/fonts/" (+ (~ ")")))))
       (define fonts
-        (call-with-input-file "social.css"
+        (call-with-input-file "publishing/social.css"
           (lambda (port)
             (let loop ((line (read-line port)) (urls '()))
               (if (eof-object? line) (reverse urls)
                   (loop (read-line port)
                         (append (regexp-extract font-url line) urls)))))))
       (define base
-        (digest-files (append '("render_cards.py" "social.css" "social.js")
+        (digest-files (append '("scripts/render_cards.py" "publishing/social.css" "publishing/social.js")
                               (map asset-file fonts))))
       (define jobs '())
       (define (plan entry)
@@ -56,7 +56,7 @@
       (unless (null? jobs)
         (let ((out (open-output-string)))
           (json-write (vector (list->vector fonts) (list->vector (reverse jobs))) out)
-          (call/kw run (list->python-list (list executable "render_cards.py"))
+          (call/kw run (list->python-list (list executable "scripts/render_cards.py"))
             (input (str (get-output-string out)) text #t check #t))))
       (prune "assets/social" (regexp '(: (= 24 (/ "09" "af")) ".png"))
              (lambda (name) (member (string-append "/assets/social/" name) keep)))

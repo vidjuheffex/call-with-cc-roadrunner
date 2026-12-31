@@ -1,6 +1,6 @@
 ;; Exercise the same normalization as a real import without fetching any media.
 (import (scheme base) (scheme file) (only (srfi 170) create-temp-file open-file binary-output open/truncate)
-        (asset-cache) (covers) (journal) (prismic) (headlines) (publishing) (only (srfi 152) string-contains))
+        (media asset-cache) (components covers) (content journal) (content prismic) (components headlines) (publishing metadata) (only (srfi 152) string-contains))
 
 (define (check expected actual)
   (unless (equal? expected actual) (error "Unexpected post data" expected actual)))

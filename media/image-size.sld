@@ -1,6 +1,6 @@
 ;; The importer requests two formats. Read the encoded canvas dimensions
 ;; after resizing, including the legacy lossy and lossless WebP headers.
-(define-library (image-size)
+(define-library (media image-size)
   (export image-size)
   (import (scheme base) (scheme file) (only (scheme bytevector) bytevector-uint-ref endianness)
           (only (srfi 151) bit-field))

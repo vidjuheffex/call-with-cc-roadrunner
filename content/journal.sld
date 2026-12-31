@@ -1,8 +1,8 @@
 ;; Site-specific content and media rules. Prismic itself knows nothing about
 ;; the archive layout or Markdown conventions.
-(define-library (journal)
+(define-library (content journal)
   (export read-post prepare-assets! image-attributes)
-  (import (scheme base) (scheme file) (only (srfi 1) delete-duplicates fold filter-map) (prismic) (covers) (image-size)
+  (import (scheme base) (scheme file) (only (srfi 1) delete-duplicates fold filter-map) (content prismic) (components covers) (media image-size)
           (only (ocotillo fetch) response-bytevector response-headers headers-ref)
           (only (srfi 13) string-suffix-ci?)
           (only (srfi 152) string-join string-split string-prefix? string-contains string-drop)
@@ -11,7 +11,7 @@
           (only (srfi 275 path) path->string)
           (only (srfi 275 utils) decode-string)
           (srfi 115)
-          (asset-cache))
+          (media asset-cache))
   (begin
     (define (optional-string object key)
       (let ((pair (and (pair? object) (assq key object))))

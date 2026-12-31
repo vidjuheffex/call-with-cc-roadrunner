@@ -1,8 +1,8 @@
 ;; Roadrunner supplies escaped text and token spans. Decorate the block
 ;; around them so a selection inside code contains only the author's source.
-(define-library (reading)
+(define-library (components reading)
   (export reading-blocks)
-  (import (scheme base) (scheme char) (only (journal) image-attributes) (only (srfi 152) string-prefix? string-drop))
+  (import (scheme base) (scheme char) (only (content journal) image-attributes) (only (srfi 152) string-prefix? string-drop))
   (begin
     (define (language code)
       (let* ((attrs (and (pair? (cdr code)) (pair? (cadr code))

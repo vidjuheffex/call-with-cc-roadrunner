@@ -1,5 +1,5 @@
 ;; One public revision per application initialization, shared by all routes.
-(define-library (prismic)
+(define-library (content prismic)
   (export prismic field get-response save-bytes url-encode)
   (import (scheme base) (scheme process-context) (scheme file)
           (ocotillo fetch) (srfi 180)

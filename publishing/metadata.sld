@@ -1,6 +1,6 @@
-(define-library (publishing)
+(define-library (publishing metadata)
   (export absolute article-path summary atom-feed sitemap robots structured-data)
-  (import (scheme base) (prismic) (headlines) (only (srfi 180) json-write)
+  (import (scheme base) (content prismic) (components headlines) (only (srfi 180) json-write)
           (only (sxml serializer) srl:sxml->xml-noindent)
           (only (srfi 19) string->date date->string)
           (only (srfi 152) string-split string-join string-suffix?))

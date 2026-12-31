@@ -1,5 +1,5 @@
 ;; The same type and spacing system follows the reader from the index to a post.
-(define-library (editorial)
+(define-library (styles editorial)
   (export editorial)
   (import (scheme base) (css))
   (begin

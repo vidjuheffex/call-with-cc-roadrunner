@@ -1,8 +1,8 @@
 ;; Author formatting stays separate from the plain text used by search,
 ;; metadata and the browser tab. Never place a link inside the feature link.
-(define-library (headlines)
+(define-library (components headlines)
   (export headline excerpt archive-excerpt)
-  (import (scheme base) (prismic) (only (roadrunner content) markdown->sxml)
+  (import (scheme base) (content prismic) (only (roadrunner content) markdown->sxml)
           (only (srfi 13) string-tokenize string-join string-trim-both string-index-right)
           (only (srfi 14) char-set-complement char-set:whitespace))
   (begin

@@ -19,6 +19,12 @@ also fetches the latest published revision. No credentials are needed.
   pages. It caches the raw posts in `.cache/call-with-cc-post.json`.
 - `journal.sld` downloads post images to `assets/prismic/`. Git ignores this
   cache. The static export includes the files so readers load them locally.
+  Prismic supplies 320px still thumbnails and 800px alternatives for wider
+  images. The full article retains GIF animation. The first build downloads
+  the variants and later builds reuse them.
+- `image-size.sld` reads WebP and GIF canvas sizes from local headers. HTML
+  reserves that space before each image arrives. Article photos below the
+  hero load lazily. Wide archive cards select a larger still on desktop.
 - `credits.sld` lists film credits in display order. Stills live in
   `assets/wb/` and `assets/vfx/`. These are versioned with the site.
   The source CSVs are reference material only.

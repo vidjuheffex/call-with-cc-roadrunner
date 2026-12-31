@@ -166,6 +166,7 @@
         (rule ".story > h1" (font-size "clamp(2.75rem,5.15vw,5rem)") (text-wrap balance)
               (margin-block ".35em .26em") (overflow-wrap anywhere))
         (rule ".byline" (color (var --soft)) (font-size .98rem) (margin-bottom 2.25rem))
+        (rule ".hero, article img" (height auto))
         (rule ".hero" (margin "0 auto clamp(2rem,4vw,3.5rem)") (max-height 62vh) (object-fit contain))
         (rule ".story > .read" (margin-left (var --gutter)))
         (rule "article" (font "400 clamp(1.21rem,1.05rem + .43vw,1.41rem)/1.58 Newsreader,Georgia,serif")

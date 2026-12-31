@@ -55,6 +55,15 @@ def check(base):
                 page.evaluate("""() => Promise.all([...document.images].map(img => {
                     img.loading = 'eager'; return img.decode();
                 }))""")
+                # Resized images may round one dimension by a pixel.
+                assert page.evaluate("""() => [...document.images].every(img => {
+                    if (!img.src.includes('/assets/prismic/')) return true;
+                    const width = Number(img.getAttribute('width'));
+                    const height = Number(img.getAttribute('height'));
+                    return width > 0 && height > 0 && Math.abs(
+                        img.naturalHeight - img.naturalWidth * height / width
+                    ) <= 2;
+                })"""), url
                 for width in (320, 390, 768, 1280):
                     page.set_viewport_size({"width": width, "height": 810})
                     assert page.evaluate(
@@ -62,7 +71,12 @@ def check(base):
                     ), (url, width)
             page.close()
             page = open_page(scripts=True)
+            page.set_viewport_size({"width": 390, "height": 844})
             page.goto(origin)
+            assert page.evaluate("""() => [...document.querySelectorAll('.card img')].every(img =>
+                !img.src.endsWith('.gif') && (!img.currentSrc || img.currentSrc === img.src)
+            )""")
+            page.set_viewport_size({"width": 1280, "height": 810})
             title = page.locator(".feature h1").inner_text()
             featured = page.locator(".card[data-featured]")
             expect(featured.locator("h3")).to_have_text(title)

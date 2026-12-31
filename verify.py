@@ -25,6 +25,7 @@ class Page(HTMLParser):
         self.prefix = prefix
         self.links = set()
         self.tags = []
+        self.images = []
         self.meta = {}
         self.schema = None
         self.in_schema = False
@@ -34,6 +35,17 @@ class Page(HTMLParser):
     def handle_starttag(self, tag, attrs):
         self.tags.append(tag)
         fields = dict(attrs)
+        if tag == "img":
+            self.images.append(fields)
+            if fields["src"].startswith(self.prefix + "assets/prismic/"):
+                assert int(fields["width"]) > 0 and int(fields["height"]) > 0
+            if "srcset" in fields:
+                assert fields["sizes"]
+                for candidate in fields["srcset"].split(","):
+                    url, width = candidate.split()
+                    assert width.endswith("w") and int(width[:-1]) > 0
+                    assert url.startswith(self.prefix)
+                    assert (ROOT / url.removeprefix(self.prefix)).is_file()
         if tag == "script":
             self.in_schema = fields.get("type") == "application/ld+json"
         if tag == "link" and fields.get("type") == "application/atom+xml":
@@ -143,7 +155,9 @@ def verify(prefix):
     assert stills <= credits.links
     assert not any(link.startswith(prefix + "assets/prismic/") for link in credits.links)
     assert credits.tags.count("h3") == len(stills)
-    for post in posts:
+    thumbs = [img for img in pages["index.html"].images if img.get("loading") == "lazy"]
+    assert len(thumbs) == len(posts)
+    for post, thumb in zip(posts, thumbs, strict=True):
         slug = post["uid"]
         data = post["data"]
         hero = (data.get("hero_image") or {}).get("url")
@@ -157,7 +171,13 @@ def verify(prefix):
         assert page.tags.count("article") == 1
         if hero:
             media = {link for link in page.links if link.startswith(prefix + "assets/prismic/")}
-            assert media & pages["index.html"].links, slug
+            assert media and thumb["src"] not in media, slug
+            assert thumb["src"].endswith(".webp") and int(thumb["width"]) <= 320
+            assert page.images[0]["class"] == "hero"
+            assert page.images[0]["fetchpriority"] == "high"
+            for image in page.images[1:]:
+                if image["src"].startswith(prefix + "assets/prismic/"):
+                    assert image["loading"] == "lazy"
         videos = sum(
             block["text"].count('<video src="https://prismic-io.s3.amazonaws.com/call-with-cc/')
             for block in data["content"]

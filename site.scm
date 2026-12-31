@@ -4,7 +4,6 @@
         (only (srfi 1) delete-duplicates) (only (srfi 132) list-sort))
 
 (define posts (map read-post (prismic "call-with-cc" "post")))
-(prepare-assets! posts)
 
 (define (uid post) (field post 'uid))
 (define (title post) (field post 'title))
@@ -33,6 +32,19 @@
 
 (define (cover post)
   (label (hero post) (string-append "/assets/covers/" (uid post) ".svg")))
+
+;; Landscape photos and animated demonstrations benefit from the whole
+;; column. Keep generated prints, small logos and portraits beside the text.
+(define (wide-cover? post)
+  (let* ((size (field post 'dimensions))
+         (width (field size 'width))
+         (height (field size 'height)))
+    (and (not (blank? (hero post)))
+         (>= width 560)
+         (or (>= (* 2 width) (* 3 height))
+             (and (>= width 800) (> width height) (field post 'animated?))))))
+
+(prepare-assets! posts wide-cover?)
 
 ;; Only the two supported, public Prismic video embeds become actual elements.
 ;; Other markup stays escaped text inside the CommonMark reader.
@@ -82,6 +94,8 @@
     `(html (@ (lang "en"))
        (head (meta (@ (charset "utf-8")))
              (meta (@ (name "viewport") (content "width=device-width, initial-scale=1")))
+             (link (@ (rel "preload") (as "font") (type "font/woff2") (crossorigin "anonymous")
+                      (href "/assets/fonts/newsreader-latin-wght-normal.woff2")))
              (title ,name " | call-with.cc")
              (link (@ (rel "alternate") (type "application/atom+xml")
                       (title "call-with.cc") (href "/feed.xml")))
@@ -116,27 +130,17 @@
     (let ((summary (extract (field post 'excerpt) (blocks post))))
       (if summary `((p ,summary)) '())))
 
-  ;; Landscape photos and animated demonstrations benefit from the whole
-  ;; column. Keep generated prints, small logos and portraits beside the text.
-  (define (wide-cover? post)
-    (let* ((size (field post 'dimensions))
-           (width (field size 'width))
-           (height (field size 'height)))
-      (and (not (blank? (hero post)))
-           (>= width 560)
-           (or (>= (* 2 width) (* 3 height))
-               (and (>= width 800) (> width height) (field post 'animated?))))))
-
   (define (card post)
     `(a (@ (class ,(if (wide-cover? post) "card wide" "card")) (href ,(link post))
            ,@(if (eq? post (car posts)) '((data-featured "true")) '()))
        ,(meta-line post)
        (h3 ,(title post))
        (div (@ (class "frame"))
-         ,(let ((size (field post 'dimensions)))
-            `(img (@ (src ,(cover post)) (alt "") (loading "lazy")
-                     (width ,(number->string (field size 'width)))
-                     (height ,(number->string (field size 'height)))))))
+         ,(let ((src (field post 'thumbnail)))
+            (if (blank? src)
+                `(img (@ (src ,(cover post)) (width "960") (height "640") (alt "") (loading "lazy")))
+                `(img (@ (src ,src) (alt "") (loading "lazy")
+                         ,@(image-attributes src "(max-width: 640px) 26vw, (max-width: 990px) 44vw, min(28vw, 400px)"))))))
        ,@(summary-line post archive-excerpt)))
 
   (define (feature post)
@@ -147,7 +151,8 @@
          ,@(summary-line post excerpt)
          (span (@ (class "read")) "Read essay " (span "↗")))
        (div (@ (class "frame"))
-         (img (@ (src ,(cover post)) (alt "") (fetchpriority "high"))))))
+         (img (@ (src ,(cover post)) (alt "") (fetchpriority "high")
+                 ,@(image-attributes (cover post) "(max-width: 760px) 91vw, min(47vw, 689px)"))))))
 
   (define (missing-page)
     (layout "Page not found" 'missing #f
@@ -187,7 +192,8 @@
              ,(meta-line post) (h1 ,@(headline (field post 'headline)))
              (div (@ (class "byline")) "By Julian Herrera")
              ,@(if (blank? (hero post)) '()
-                 `((img (@ (class "hero") (src ,(hero post)) (alt ,(label (alt post) (title post)))))))
+                 `((img (@ (class "hero") (src ,(hero post)) (alt ,(label (alt post) (title post)))
+                           (fetchpriority "high") ,@(image-attributes (hero post) "min(91vw, 900px)")))))
              (article ,@(reading-blocks (article-body (blocks post))))
              (a (@ (class "read") (href ,(url-for index))) "← All writing")))
         (sxml-response (missing-page) 404))))

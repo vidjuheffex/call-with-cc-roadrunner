@@ -1,0 +1,23 @@
+;; The importer requests two formats. Read the encoded canvas dimensions
+;; after resizing, including the legacy lossy and lossless WebP headers.
+(define-library (image-size)
+  (export image-size)
+  (import (scheme base) (scheme file) (only (scheme bytevector) bytevector-uint-ref endianness)
+          (only (srfi 151) bit-field))
+  (begin
+    (define (image-size file)
+      (define data (call-with-port (open-binary-input-file file)
+                     (lambda (port) (read-bytevector 30 port))))
+      (define (uint position count)
+        (bytevector-uint-ref data position (endianness little) count))
+      (define (tag? start text)
+        (let ((end (+ start (string-length text))))
+          (and (<= end (bytevector-length data))
+               (equal? (bytevector-copy data start end) (string->utf8 text)))))
+      (cond ((or (tag? 0 "GIF87a") (tag? 0 "GIF89a")) (cons (uint 6 2) (uint 8 2)))
+            ((tag? 8 "WEBPVP8X") (cons (+ 1 (uint 24 3)) (+ 1 (uint 27 3))))
+            ((tag? 8 "WEBPVP8 ") (cons (bit-field (uint 26 2) 0 14) (bit-field (uint 28 2) 0 14)))
+            ((tag? 8 "WEBPVP8L")
+             (let ((bits (uint 21 4)))
+               (cons (+ 1 (bit-field bits 0 14)) (+ 1 (bit-field bits 14 28)))))
+            (else (error "Unexpected Prismic image format" file))))))

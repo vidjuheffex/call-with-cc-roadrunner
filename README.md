@@ -6,7 +6,7 @@ Articles and the filmography need no browser JavaScript.
 
 ## Local development
 
-Install uv. The lockfile pins Roadrunner 0.2.0 from PyPI.
+Install uv and run `uv run --locked playwright install chromium` once. The lockfile pins Roadrunner 0.2.0 from PyPI.
 
 Run `make dev` and open [the local site](http://127.0.0.1:4173/).
 The Scheme app loads published Prismic posts once at startup. The first
@@ -60,7 +60,6 @@ Stories flow down each column in publication order.
 
 ```sh
 make build
-uv run --with playwright playwright install chromium
 make check
 ```
 
@@ -68,6 +67,15 @@ The build validates every internal link, stylesheet asset, article UID and
 production count. Chromium also tests mobile and desktop layouts, image
 decoding, filtering, search and deep links. The two original videos stream
 from Prismic's S3 host. The test skips downloading the video files.
+
+## Link previews
+
+`social.sld` builds the Open Graph and X metadata and the SXML for each
+1200 × 630 card. Canonical and image URLs always use https://www.call-with.cc/.
+`render_cards.py` uses local Chromium, bundled fonts, and cached artwork.
+The renderer only runs Chromium when cards change. Generated PNGs live in
+`assets/social/` and ship with the static export. Restart development after
+changing `social.css` or the renderer.
 
 ## Publishing
 

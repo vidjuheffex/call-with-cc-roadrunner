@@ -13,4 +13,4 @@ build:
 check: build
 	uv run --locked ocotillo test-headlines.scm
 	uv run --locked python verify.py "$(BASE_PATH)" --cached
-	uv run --locked --with playwright python browser.py "$(BASE_PATH)"
+	uv run --locked python browser.py "$(BASE_PATH)"

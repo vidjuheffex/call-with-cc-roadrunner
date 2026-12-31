@@ -1,6 +1,6 @@
 ;; Initialize one public revision before registering routes or static files.
 (import (scheme base) (roadrunner) (roadrunner content) (editorial)
-        (prismic) (credits) (journal) (headlines)
+        (prismic) (social) (credits) (journal) (headlines)
         (only (srfi 1) delete-duplicates) (only (srfi 132) list-sort))
 
 (define posts (map read-post (prismic "call-with-cc" "post")))
@@ -43,18 +43,34 @@
                                (preload "metadata") (src ,(cadr parts))) "")
                     (article-body (cddr parts))))))
 
+(define previews
+  (render-cards
+    (map (lambda (post)
+           (list (headline (field post 'headline)) (tags post)
+                 (published post) (list (cover post))))
+         posts)))
+(define article-images (map cons (map uid posts) (cddr previews)))
+
 (define-app site
   (static-route "/assets" "assets")
   (styles editorial)
   (define (link post) (url-for article (uid post)))
-  (define (layout name active image content)
+  (define (layout name active post content)
+    (define films? (eq? active 'films))
+    (define path (cond (post (string-append (link post) "/"))
+                       (films? "/filmography/") (else "/")))
+    (define image (cond (post (cdr (assoc (uid post) article-images)))
+                        (films? (cadr previews)) (else (car previews))))
+    (define description
+      (cond (post (or (excerpt (field post 'excerpt) (blocks post)) name))
+            (films? "Julian Herrera’s pipeline engineering and visual effects credits across animation, television and film.")
+            (else "Julian Herrera on programming, photography and visual effects.")))
     `(html (@ (lang "en"))
        (head (meta (@ (charset "utf-8")))
              (meta (@ (name "viewport") (content "width=device-width, initial-scale=1")))
              (title ,name " | call-with.cc")
-             (meta (@ (name "description") (content "Julian Herrera on programming, photography and visual effects.")))
-             (meta (@ (property "og:title") (content ,name)))
-             ,@(if image `((meta (@ (property "og:image") (content ,image)))) '())
+             ,@(share-head path image (if post name (string-append name " by Julian Herrera"))
+                           description post)
              (link (@ (rel "icon") (href "/assets/syntax.svg") (type "image/svg+xml"))))
        (body
          (header (@ (class "wrap mast"))
@@ -136,8 +152,7 @@
     (let ((post (by-uid (request-path-param request "uid"))))
       (if post
         (layout (title post) 'writing
-          (and (not (blank? (hero post)))
-               (field post 'original))
+          post
           `(main (@ (class "wrap story"))
              ,(meta-line post) (h1 ,@(headline (field post 'headline)))
              (div (@ (class "byline")) "By Julian Herrera")

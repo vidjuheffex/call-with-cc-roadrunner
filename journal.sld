@@ -61,7 +61,8 @@
                                     '((width . 960) (height . 640))))
               (cons 'animated? (.endswith (str local) ".gif"))
               (cons 'hero local) (cons 'alt (optional-string hero 'alt))
-              (cons 'original url)
+              (cons 'published (field row 'first_publication_date))
+              (cons 'modified (field row 'last_publication_date))
               (cons 'blocks (python-list->list
                 (split "<video src=\"(https://prismic-io\\.s3\\.amazonaws\\.com/call-with-cc/[\\w.-]+\\.mp4)\\s*\" controls loop muted></video>"
                        (str markdown)))))))

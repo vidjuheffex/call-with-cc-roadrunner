@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import struct
 import subprocess
 import tempfile
 import sys
@@ -22,11 +23,17 @@ class Page(HTMLParser):
         self.prefix = prefix
         self.links = set()
         self.tags = []
+        self.meta = {}
         self.feed(file.read_text())
         self.close()
 
     def handle_starttag(self, tag, attrs):
         self.tags.append(tag)
+        fields = dict(attrs)
+        if tag == "meta":
+            self.meta[fields.get("property") or fields.get("name")] = fields.get("content")
+        if tag == "link" and fields.get("rel") == "canonical":
+            self.meta["canonical"] = fields["href"]
         for key, value in attrs:
             if key not in {"href", "src"} or not value or not value.startswith("/"):
                 continue
@@ -49,6 +56,23 @@ def verify(prefix):
         for file in ROOT.rglob("*.html")
     }
     assert len(pages) == 2 + len(posts)
+    origin = "https://www.call-with.cc/"
+    images = set()
+    for path, page in pages.items():
+        meta = page.meta
+        assert meta["og:url"] == meta["canonical"] == origin + path.removesuffix("index.html")
+        assert meta["og:type"] == ("article" if path.startswith("post/") else "website")
+        assert meta["description"] == meta["og:description"] == meta["twitter:description"]
+        assert meta["description"] and meta["og:title"] == meta["twitter:title"]
+        assert meta["twitter:card"] == "summary_large_image"
+        url = meta["og:image"]
+        assert url == meta["twitter:image"] and url.startswith(origin + "assets/social/")
+        image = ROOT / url.removeprefix(origin)
+        with image.open("rb") as stream:
+            header = stream.read(24)
+        assert header.startswith(b"\x89PNG") and struct.unpack(">II", header[16:]) == (1200, 630)
+        images.add(image)
+    assert images == set((ROOT / "assets/social").glob("*.png"))
     credits = pages["filmography/index.html"]
     stills = {
         prefix + str(path.relative_to(ROOT))

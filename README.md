@@ -1,7 +1,7 @@
 # call-with.cc
 
 Julian Herrera’s writing and filmography. Roadrunner renders static HTML from
-published Prismic documents. The index adds optional search and topic filters.
+published Prismic posts. The index adds optional search and topic filters.
 Articles and the filmography need no browser JavaScript.
 
 ## Local development
@@ -9,18 +9,21 @@ Articles and the filmography need no browser JavaScript.
 Install uv. The lockfile pins Roadrunner 0.2.0 from PyPI.
 
 Run `make dev` and open [the local site](http://127.0.0.1:4173/).
-The Scheme app loads published Prismic documents once at startup. The first
+The Scheme app loads published Prismic posts once at startup. The first
 development run populates the cache. Later reloads use that revision and local
 images, so you can edit offline. Run `make build` to refresh, then restart the
 dev server. A direct `uv run --locked roadrunner export site.scm -o dist`
 also fetches the latest published revision. No credentials are needed.
 
 - `prismic.sld` uses Ocotillo fetch with a single public master ref across
-  pages. It caches the raw documents in `.cache/call-with-cc.json`.
-- `journal.sld` adapts posts and films, downloads images to `assets/prismic/`,
-  and applies the curated stills in `vfx-sources.csv`.
+  pages. It caches the raw posts in `.cache/call-with-cc-post.json`.
+- `journal.sld` downloads post images to `assets/prismic/`. Git ignores this
+  cache. The static export includes the files so readers load them locally.
+- `credits.sld` lists film credits in display order. Stills live in
+  `assets/wb/` and `assets/vfx/`. These are versioned with the site.
+  The source CSVs are reference material only.
 - `covers.sld` generates stable SVG prints for posts without hero images.
-- `site.scm` holds page templates, topics and studio credits.
+- `site.scm` holds page templates and archive filters.
 - `editorial.sld` defines typography, responsive grids, spacing and code styles.
 - `assets/fonts/` contains Newsreader and DM Sans with their OFL licenses.
 

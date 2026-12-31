@@ -52,7 +52,7 @@ def check(base):
             featured = page.locator(".card[data-featured]")
             expect(featured.locator("h3")).to_have_text(title)
             expect(featured).to_be_hidden()
-            rows = json.loads(Path(".cache/call-with-cc.json").read_text())
+            rows = json.loads(Path(".cache/call-with-cc-post.json").read_text())
             tags = {
                 f"{base}/post/{row['uid']}/": list(dict.fromkeys(row["tags"]))
                 for row in rows if row["type"] == "post"

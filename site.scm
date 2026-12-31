@@ -1,32 +1,10 @@
 ;; Initialize one public revision before registering routes or static files.
 (import (scheme base) (roadrunner) (roadrunner content) (editorial)
-        (prismic) (journal) (headlines)
+        (prismic) (credits) (journal) (headlines)
         (only (srfi 1) delete-duplicates) (only (srfi 132) list-sort))
 
-(define cms (prismic "call-with-cc"))
-(define posts (map read-post (documents cms "post")))
-(define films (map read-film (documents cms "production")))
-(prepare-assets! posts films)
-
-;; Studio pipeline work spans productions. Keep the role at the studio level.
-(define wb-productions
-  '(("Regular Show: The Lost Tapes" . "/assets/wb/regular-show-the-lost-tapes.jpg")
-    ("Adventure Time: Fionna and Cake" . "/assets/wb/adventure-time-fionna-and-cake.jpg")
-    ("My Adventures with Superman" . "/assets/wb/my-adventures-with-superman.jpg")
-    ("Batman: Caped Crusader" . "/assets/wb/batman-caped-crusader.jpg")
-    ("Batwheels" . "/assets/wb/batwheels.jpg")
-    ("Batman: Knightfall" . "/assets/wb/batman-knightfall.jpg")
-    ("Creature Commandos" . "/assets/wb/creature-commandos.jpg")
-    ("Harley Quinn" . "/assets/wb/harley-quinn.jpg")
-    ("Kite Man: Hell Yeah!" . "/assets/wb/kite-man-hell-yeah.jpg")
-    ("Teen Titans Go!" . "/assets/wb/teen-titans-go.jpg")
-    ("Tiny Toons Looniversity" . "/assets/wb/tiny-toons-looniversity.jpg")
-    ("Velma" . "/assets/wb/velma.jpg")
-    ("The Day the Earth Blew Up: A Looney Tunes Movie" . "/assets/wb/the-day-the-earth-blew-up-a-looney-tunes-movie.jpg")
-    ("The Lord of the Rings: The War of the Rohirrim" . "/assets/wb/the-lord-of-the-rings-the-war-of-the-rohirrim.jpg")
-    ("Merry Little Batman" . "/assets/wb/merry-little-batman.jpg")
-    ("Bat-Fam" . "/assets/wb/bat-fam.jpg")
-    ("The Amazing World of Gumball" . "/assets/wb/the-amazing-world-of-gumball.jpg")))
+(define posts (map read-post (prismic "call-with-cc" "post")))
+(prepare-assets! posts)
 
 (define (uid post) (field post 'uid))
 (define (title post) (field post 'title))
@@ -149,22 +127,6 @@
         (text-response "Not found" 404))))
   (static-paths (map link posts))
 
-  ;; Stills identify the work. Each credit reads as a single list entry.
-  (define (credit title image roles)
-    `(li
-       ,@(if (blank? image) '()
-           `((img (@ (src ,image) (alt "") (width "64") (height "36") (loading "lazy")))))
-       (div
-         (h3 ,title)
-         ,@(if (null? roles) '()
-             `((ul ,@(map (lambda (role) `(li ,role)) roles)))))))
-
-  (define (studio-credit entry)
-    (credit (car entry) (cdr entry) '()))
-
-  (define (production film)
-    (credit (field film 'title) (field film 'image) (field film 'roles)))
-
   (define-page (filmography)
     (layout "Filmography" 'films #f
       `(main (@ (class "wrap films"))
@@ -174,8 +136,8 @@
              (div
                (h2 (@ (id "wb")) "Warner Bros. Animation")
                (p "Senior Pipeline Engineer"))
-             (ul ,@(map studio-credit wb-productions)))
+             (ul ,@studio-credits))
            (section (@ (aria-labelledby "vfx"))
              (div (h2 (@ (id "vfx")) "Visual effects"))
-             (ul ,@(map production films))))))))
+             (ul ,@vfx-credits)))))))
 (serve site)

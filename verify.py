@@ -41,18 +41,24 @@ class Page(HTMLParser):
 
 def verify(prefix):
     """Require complete coverage of every UID and film, and no server files."""
-    rows = json.loads(Path(".cache/call-with-cc.json").read_text())
-    posts = [row for row in rows if row["type"] == "post"]
-    films = [row for row in rows if row["type"] == "production"]
+    rows = json.loads(Path(".cache/call-with-cc-post.json").read_text())
+    assert rows and all(row["type"] == "post" for row in rows)
+    posts = rows
     pages = {
         file.relative_to(ROOT).as_posix(): Page(file, prefix)
         for file in ROOT.rglob("*.html")
     }
     assert len(pages) == 2 + len(posts)
     credits = pages["filmography/index.html"]
-    stills = {prefix + str(path.relative_to(ROOT)) for path in (ROOT / "assets/wb").glob("*.jpg")}
-    assert len(stills) == 17 and stills <= credits.links
-    assert credits.tags.count("h3") == len(films) + len(stills)
+    stills = {
+        prefix + str(path.relative_to(ROOT))
+        for group in ("wb", "vfx")
+        for path in (ROOT / "assets" / group).iterdir()
+        if path.is_file()
+    }
+    assert stills <= credits.links
+    assert not any(link.startswith(prefix + "assets/prismic/") for link in credits.links)
+    assert credits.tags.count("h3") == len(stills)
     for post in posts:
         slug = post["uid"]
         data = post["data"]
@@ -82,7 +88,7 @@ def verify(prefix):
             ), asset
     assert not list(ROOT.rglob("*.py")) and not list(ROOT.rglob("*.json"))
     print(
-        f"Verified {len(pages)} pages, {len(posts)} articles and {len(films) + len(stills)} productions."
+        f"Verified {len(pages)} pages, {len(posts)} articles and {len(stills)} productions."
     )
 
 

@@ -1,7 +1,10 @@
 """Check the static artifact against the same public snapshot used to build it."""
 
 import json
+import os
 import re
+import subprocess
+import tempfile
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -38,8 +41,9 @@ class Page(HTMLParser):
 
 def verify(prefix):
     """Require complete coverage of every UID and film, and no server files."""
-    catalog = json.loads(Path(".cache/catalog.json").read_text())
-    posts, films = catalog["posts"], catalog["films"]
+    rows = json.loads(Path(".cache/call-with-cc.json").read_text())
+    posts = [row for row in rows if row["type"] == "post"]
+    films = [row for row in rows if row["type"] == "production"]
     pages = {
         file.relative_to(ROOT).as_posix(): Page(file, prefix)
         for file in ROOT.rglob("*.html")
@@ -50,16 +54,25 @@ def verify(prefix):
     assert len(stills) == 17 and stills <= credits.links
     assert credits.tags.count("h3") == len(films) + len(stills)
     for post in posts:
-        slug, blocks = post["uid"], post["blocks"]
+        slug = post["uid"]
+        data = post["data"]
+        hero = (data.get("hero_image") or {}).get("url")
         cover = ROOT / "assets" / "covers" / f"{slug}.svg"
-        assert cover.is_file() == (not post["hero"]), cover
-        expected = post["hero"] or f"/assets/covers/{slug}.svg"
-        assert prefix + expected.lstrip("/") in pages["index.html"].links, slug
+        assert cover.is_file() == (not hero), cover
+        if not hero:
+            assert prefix + f"assets/covers/{slug}.svg" in pages["index.html"].links
         link = f"post/{slug}/"
         assert prefix + link in pages["index.html"].links
         page = pages[link + "index.html"]
         assert page.tags.count("article") == 1
-        assert page.tags.count("video") == len(blocks) // 2
+        if hero:
+            media = {link for link in page.links if link.startswith(prefix + "assets/prismic/")}
+            assert media & pages["index.html"].links, slug
+        videos = sum(
+            block["text"].count('<video src="https://prismic-io.s3.amazonaws.com/call-with-cc/')
+            for block in data["content"]
+        )
+        assert page.tags.count("video") == videos, slug
         assert "script" not in page.tags
     for css in ROOT.rglob("*.css"):
         for asset in re.findall(r"""url\(['"]?(/[^)'"]+)""", css.read_text()):
@@ -73,5 +86,26 @@ def verify(prefix):
     )
 
 
+def check_cached_export(prefix):
+    """Rebuild from the published snapshot and compare every exported byte."""
+    with tempfile.TemporaryDirectory() as tmp:
+        output = Path(tmp) / "site"
+        subprocess.run(
+            ["roadrunner", "export", "site.scm", "--base-path", prefix, "-o", str(output)],
+            env={**os.environ, "PRISMIC_CACHED": "1"},
+            check=True,
+        )
+        expected = {file.relative_to(ROOT) for file in ROOT.rglob("*") if file.is_file()}
+        actual = {file.relative_to(output) for file in output.rglob("*") if file.is_file()}
+        assert expected == actual, expected ^ actual
+        for path in expected:
+            assert (ROOT / path).read_bytes() == (output / path).read_bytes(), path
+        print(f"Cached export matched all {len(expected)} files.")
+
+
 if __name__ == "__main__":
-    verify(sys.argv[1].rstrip("/") + "/")
+    prefix = sys.argv[1].rstrip("/") + "/"
+    if "--cached" in sys.argv:
+        check_cached_export(prefix)
+    else:
+        verify(prefix)

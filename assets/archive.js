@@ -4,7 +4,12 @@ const filters = archive.querySelector(".filters");
 const query = archive.querySelector(".query");
 const input = query.querySelector("input");
 const buttons = [...filters.querySelectorAll("button")];
-const cards = [...archive.querySelectorAll(".card")];
+/** Read the rendered labels so punctuation and spaces stay part of each tag. */
+const cards = [...archive.querySelectorAll(".card")].map(card => {
+    const tags = [...card.querySelectorAll(".tag")].map(tag => tag.textContent);
+    const text = [card.querySelector("h3").textContent, ...tags].join(" ").toLowerCase();
+    return {card, tags, text};
+});
 const search = document.querySelector(".search-link");
 let selected = buttons[0];
 
@@ -15,10 +20,10 @@ function filter() {
     for (const button of buttons) {
         button.setAttribute("aria-pressed", String(button === selected));
     }
-    for (const card of cards) {
-        const topic = selected === buttons[0] || selected.textContent === card.dataset.topic;
+    for (const {card, tags, text} of cards) {
+        const matchesTag = selected === buttons[0] || tags.includes(selected.textContent);
         const featured = card.hasAttribute("data-featured");
-        card.hidden = !topic || !card.textContent.toLowerCase().includes(term)
+        card.hidden = !matchesTag || !text.includes(term)
             || (featured && selected === buttons[0] && query.hidden);
         if (!card.hidden) matches++;
     }
@@ -43,7 +48,7 @@ function closeSearch() {
     selected.focus();
 }
 
-filters.hidden = false;
+filters.hidden = buttons.length === 1;
 for (const button of buttons) {
     button.addEventListener("click", () => {
         selected = button;

@@ -1,5 +1,6 @@
 """Exercise the exported site on an ordinary static HTTP server."""
 
+import json
 import sys
 import tempfile
 import threading
@@ -47,11 +48,33 @@ def check(base):
                         "document.documentElement.scrollWidth <= innerWidth"
                     ), (url, width)
             page.goto(origin)
-            page.get_by_role("button", name="Photography").click()
-            expect(page.locator(".card:visible")).to_have_count(2)
+            title = page.locator(".feature h1").inner_text()
+            featured = page.locator(".card[data-featured]")
+            expect(featured.locator("h3")).to_have_text(title)
+            expect(featured).to_be_hidden()
+            rows = json.loads(Path(".cache/call-with-cc.json").read_text())
+            tags = {
+                f"{base}/post/{row['uid']}/": list(dict.fromkeys(row["tags"]))
+                for row in rows if row["type"] == "post"
+            }
+            names = sorted({tag for values in tags.values() for tag in values})
+            buttons = page.locator(".filters button")
+            assert buttons.all_text_contents() == ["All", *names]
+            assert page.locator(".feature .tag").all_text_contents() == next(iter(tags.values()))
+            cards = page.locator(".card")
+            for card in cards.all():
+                assert card.locator(".tag").all_text_contents() == tags[card.get_attribute("href")]
+            for index, tag in enumerate(names, 1):
+                buttons.nth(index).click()
+                visible = page.locator(".card:visible").evaluate_all(
+                    "items => items.map(item => item.getAttribute('href'))"
+                )
+                assert visible == [url for url, values in tags.items() if tag in values], tag
+            if names:
+                buttons.first.click()
             page.get_by_role("link", name="Search writing").click()
-            page.get_by_role("searchbox").fill("wouldn't")
-            expect(page.locator(".card:visible")).to_have_count(1)
+            page.get_by_role("searchbox").fill(title)
+            expect(featured).to_be_visible()
             page.keyboard.press("Escape")
             page.get_by_role("link", name="Filmography").click()
             expect(page.locator("h1")).to_have_text("Filmography")
@@ -60,9 +83,10 @@ def check(base):
             expect(studio.get_by_text("Senior Pipeline Engineer")).to_be_visible()
             page.get_by_role("link", name="Search writing").click()
             expect(page.get_by_role("searchbox")).to_be_focused()
-            page.get_by_role("searchbox").fill("rollei")
-            page.locator(".card:visible").click()
+            page.get_by_role("searchbox").fill(title)
+            page.locator(".card[data-featured]").click()
             expect(page.locator("article")).to_be_visible()
+            assert page.locator(".story .tag").all_text_contents() == next(iter(tags.values()))
             browser.close()
             server.shutdown()
             assert not errors, errors

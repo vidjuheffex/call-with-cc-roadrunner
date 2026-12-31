@@ -1,17 +1,16 @@
-.PHONY: sync dev build check
+.PHONY: dev build check
 BASE_PATH ?= /
 PORT ?= 4173
 
-# Refresh from the public master ref only. Preview documents stay in Prismic.
-sync:
-	uv run --locked python sync.py
+# Keep development reloads offline once the published revision is cached.
+dev:
+	PRISMIC_CACHED=1 uv run --locked roadrunner dev site.scm --port $(PORT)
 
-dev: sync
-	uv run --locked roadrunner dev site.scm --port $(PORT)
-
-build: sync
-	uv run --locked roadrunner export site.scm --base-path "$(BASE_PATH)" -o dist
+build:
+	PRISMIC_CACHED=0 uv run --locked roadrunner export site.scm --base-path "$(BASE_PATH)" -o dist
 	uv run --locked python verify.py "$(BASE_PATH)"
 
 check: build
+	uv run --locked ocotillo test-headlines.scm
+	uv run --locked python verify.py "$(BASE_PATH)" --cached
 	uv run --locked --with playwright python browser.py "$(BASE_PATH)"

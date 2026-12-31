@@ -2,4 +2,4 @@
 name = "call-with-cc"
 version = "0.0.0"
 requires-python = ">=3.12,<3.15"
-dependencies = ["ocotillo-roadrunner[content]==0.2.0", "httpx>=0.28,<1"]
+dependencies = ["ocotillo-roadrunner[content]==0.2.0"]

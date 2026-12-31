@@ -9,18 +9,43 @@ Articles and the filmography need no browser JavaScript.
 Install uv. The lockfile pins Roadrunner 0.2.0 from PyPI.
 
 Run `make dev` and open [the local site](http://127.0.0.1:4173/).
-It fetches the public master revision and caches images by URL.
-To work offline after the first sync, run
-`uv run --locked roadrunner dev site.scm --port 4173`.
+The Scheme app loads published Prismic documents once at startup. The first
+development run populates the cache. Later reloads use that revision and local
+images, so you can edit offline. Run `make build` to refresh, then restart the
+dev server. A direct `uv run --locked roadrunner export site.scm -o dist`
+also fetches the latest published revision. No credentials are needed.
 
-- `sync.py` reads posts and productions, normalizes the existing video embeds
-  and downloads images. No Prismic credentials are required.
-- `site.scm` holds the page templates, article topics and links.
-  Published UIDs are preserved, including punctuation.
+- `prismic.sld` uses Ocotillo fetch with a single public master ref across
+  pages. It caches the raw documents in `.cache/call-with-cc.json`.
+- `journal.sld` adapts posts and films, downloads images to `assets/prismic/`,
+  and applies the curated stills in `vfx-sources.csv`.
+- `covers.sld` generates stable SVG prints for posts without hero images.
+- `site.scm` holds page templates, topics and studio credits.
 - `editorial.sld` defines typography, responsive grids, spacing and code styles.
-- `covers.py` draws a stable SVG only for posts without a hero image. Regenerate offline with
-  `uv run --locked python covers.py` after changing the artwork.
 - `assets/fonts/` contains Newsreader and DM Sans with their OFL licenses.
+
+The Scheme libraries use Ocotillo's Python interop for standard utilities
+including paths, URL encoding, regular expressions and seeded randomness.
+Python scripts verify the export and test the site in Chromium.
+
+## Archive tags
+
+Assign document tags to posts in Prismic. Each label appears in the order
+you set, and the archive builds an alphabetical filter for every distinct
+tag. A post can match several filters but appears once per result. Untagged
+posts remain in All and title search. Rebuild to pick up published edits.
+
+## Featuring an essay
+
+The latest first-publication date wins. Use the Prismic post's Rich Text
+`title` field to italicize or bold words. Enable those marks in the field
+settings if necessary. The homepage and article show the marks. Cards,
+search and browser titles use plain text.
+
+For a custom summary, add an optional Key Text or Rich Text field with API ID
+`excerpt` to the post model. Leave it blank to use the first nonempty Markdown
+paragraph, shortened to 210 characters at a word boundary. Images, headings
+and code blocks are skipped. A post without prose gets no summary.
 
 ## Static export
 

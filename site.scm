@@ -1,13 +1,12 @@
-;; The site consumes one published snapshot. Network access lives in sync.py.
-(import (scheme base) (scheme file) (srfi 180) (roadrunner)
-        (roadrunner content) (editorial))
+;; Initialize one public revision before registering routes or static files.
+(import (scheme base) (roadrunner) (roadrunner content) (editorial)
+        (prismic) (journal) (headlines)
+        (only (srfi 1) delete-duplicates) (only (srfi 132) list-sort))
 
-(define catalog (call-with-input-file ".cache/catalog.json" json-read))
-(define (field item key)
-  (cond ((assq key item) => cdr)
-        (else (error "Missing catalog field" key))))
-(define posts (vector->list (field catalog 'posts)))
-(define films (vector->list (field catalog 'films)))
+(define cms (prismic "call-with-cc"))
+(define posts (map read-post (documents cms "post")))
+(define films (map read-film (documents cms "production")))
+(prepare-assets! posts films)
 
 ;; Studio pipeline work spans productions. Keep the role at the studio level.
 (define wb-productions
@@ -34,7 +33,7 @@
 (define (date post) (field post 'date))
 (define (hero post) (field post 'hero))
 (define (alt post) (field post 'alt))
-(define (blocks post) (vector->list (field post 'blocks)))
+(define (blocks post) (field post 'blocks))
 (define (blank? text) (string=? text ""))
 (define (label text fallback) (if (blank? text) fallback text))
 (define (by-uid slug)
@@ -50,17 +49,9 @@
        ,(vector-ref months (- (string->number (substring s 5 7)) 1)) " "
        ,(number->string (string->number (substring s 8 10))) ", " ,(substring s 0 4))))
 
-;; Editorial choices are keyed by stable IDs, never the position in the feed.
-(define (topic post)
-  (let ((slug (uid post)))
-    (cond ((member slug '("shoot-126-in-2024" "the-rollei-xf-35-its-weird-i-like-it")) "Photography")
-          ((member slug '("making-photoshop-layer-groups-with-imagemagick"
-                          "skip-the-build-on-your-toolkit-shotgrid-apps"
-                          "alright-mr.-demille-im-ready-for-my-closeup"
-                          "remote-frontends-for-pyside2-based-vfx-tooling-over"
-                          "speed-up-your-shotgun-api-calls-with-asyncio")) "Film & VFX")
-          ((string=? slug "new-jerb") "Personal")
-          (else "Programming"))))
+(define (tags post) (field post 'tags))
+(define archive-tags
+  (list-sort string<? (delete-duplicates (apply append (map tags posts)))))
 
 (define (cover post)
   (label (hero post) (string-append "/assets/covers/" (uid post) ".svg")))
@@ -102,10 +93,12 @@
            (span "© Julian Herrera") (a (@ (href "#top")) "Back to top ↑")))))
 
   (define (meta-line post)
-    `(div (@ (class "meta")) (span ,(topic post)) ,(published post)))
+    `(div (@ (class "meta"))
+       ,@(map (lambda (tag) `(span (@ (class "tag")) ,tag)) (tags post))
+       ,(published post)))
 
   (define (card post)
-    `(a (@ (class "card") (href ,(link post)) (data-topic ,(topic post))
+    `(a (@ (class "card") (href ,(link post))
            ,@(if (eq? post (car posts)) '((data-featured "true")) '()))
        (div (@ (class "frame"))
          (img (@ (src ,(cover post)) (alt "") (loading "lazy"))))
@@ -114,11 +107,10 @@
   (define (feature post)
     `(a (@ (class "feature") (href ,(link post)))
        (div (@ (class "feature-copy"))
-         (div (@ (class "meta")) (span "Latest essay") ,(published post))
-         (h1 ,@(if (string=? (uid post) "the-software-that-wouldnt-exist")
-                  '("The Software That " (em "Wouldn’t Exist")) (list (title post))))
-         ,@(if (string=? (uid post) "the-software-that-wouldnt-exist")
-              '((p "On building Quiver, a small feature for Emacs, and the economics of software that almost nobody needs.")) '())
+         ,(meta-line post)
+         (h1 ,@(headline (field post 'headline)))
+         ,@(let ((summary (excerpt (field post 'excerpt) (blocks post))))
+             (if summary `((p ,summary)) '()))
          (span (@ (class "read")) "Read essay " (span "↗")))
        (div (@ (class "frame"))
          (img (@ (src ,(cover post)) (alt "") (fetchpriority "high"))))))
@@ -130,15 +122,15 @@
          (section (@ (id "archive"))
            (div (@ (class "tools"))
              (h2 "Archive")
-             (div (@ (class "filters") (hidden ""))
+             (div (@ (class "filters") (role "group") (aria-label "Filter by tag") (hidden ""))
                ,@(map (lambda (name) `(button (@ (type "button")) ,name))
-                      '("All" "Programming" "Photography" "Film & VFX" "Personal"))))
+                      (cons "All" archive-tags))))
            (div (@ (class "query") (hidden ""))
-             (input (@ (id "search") (type "search") (placeholder "Search titles and topics…")
-                       (aria-label "Search titles and topics")))
+             (input (@ (id "search") (type "search") (placeholder "Search titles and tags…")
+                       (aria-label "Search titles and tags")))
              (button (@ (type "button")) "Close ×"))
            (p (@ (class "empty") (role "status") (hidden "")) "No essays match that search.")
-           (div (@ (class "cards")) ,@(map card (cdr posts)) ,(card (car posts))))
+           (div (@ (class "cards")) ,@(map card posts)))
          (script (@ (src "/assets/archive.js") (defer "")) ""))))
 
   (define-page (article request) "/post/{uid}"
@@ -148,7 +140,7 @@
           (and (not (blank? (hero post)))
                (field post 'original))
           `(main (@ (class "wrap story"))
-             ,(meta-line post) (h1 ,(title post))
+             ,(meta-line post) (h1 ,@(headline (field post 'headline)))
              (div (@ (class "byline")) "By Julian Herrera")
              ,@(if (blank? (hero post)) '()
                  `((img (@ (class "hero") (src ,(hero post)) (alt ,(label (alt post) (title post)))))))
@@ -157,30 +149,33 @@
         (text-response "Not found" 404))))
   (static-paths (map link posts))
 
-  (define (studio-credit credit)
+  ;; Stills identify the work. Each credit reads as a single list entry.
+  (define (credit title image roles)
     `(li
-       (img (@ (src ,(cdr credit)) (alt "") (width "1280") (height "720") (loading "lazy")))
-       (h3 ,(car credit))))
+       ,@(if (blank? image) '()
+           `((img (@ (src ,image) (alt "") (width "64") (height "36") (loading "lazy")))))
+       (div
+         (h3 ,title)
+         ,@(if (null? roles) '()
+             `((ul ,@(map (lambda (role) `(li ,role)) roles)))))))
+
+  (define (studio-credit entry)
+    (credit (car entry) (cdr entry) '()))
 
   (define (production film)
-    (let ((name (field film 'title)) (img (field film 'image)))
-      `(section
-         ,@(if (blank? img) '()
-             `((img (@ (src ,img) (alt ,(label (field film 'alt) name))
-                       (loading "lazy") (width "960") (height "540")))))
-         (h3 ,name)
-         (ul ,@(map (lambda (role) `(li ,role)) (vector->list (field film 'roles)))))))
+    (credit (field film 'title) (field film 'image) (field film 'roles)))
 
   (define-page (filmography)
     (layout "Filmography" 'films #f
       `(main (@ (class "wrap films"))
          (h1 "Filmography")
-         (section (@ (class "studio") (aria-labelledby "wb"))
-           (div
-             (h2 (@ (id "wb")) "Warner Bros. Animation")
-             (p "Senior Pipeline Engineer"))
-           (ul (@ (class "cards")) ,@(map studio-credit wb-productions)))
-         (section
-           (h2 (@ (class "credits-heading")) "Visual effects")
-           (div (@ (class "cards")) ,@(map production films)))))))
+         (div (@ (class "credits"))
+           (section (@ (aria-labelledby "wb"))
+             (div
+               (h2 (@ (id "wb")) "Warner Bros. Animation")
+               (p "Senior Pipeline Engineer"))
+             (ul ,@(map studio-credit wb-productions)))
+           (section (@ (aria-labelledby "vfx"))
+             (div (h2 (@ (id "vfx")) "Visual effects"))
+             (ul ,@(map production films))))))))
 (serve site)
